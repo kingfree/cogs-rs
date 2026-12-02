@@ -1,0 +1,31 @@
+# Rust
+/target
+/target-alt
+
+# Node and Vite
+/node_modules
+/.vite
+
+# Vite build output and dev server hot file
+/public/build
+/public/hot
+
+# Vite SSR bundle
+/bootstrap/ssr
+
+# Local environment
+.env
+/.cargo/config.local.toml
+
+# Local data
+/storage/app/database.sqlite
+/storage/app/testing.sqlite
+/storage/app/legacy
+/storage/app/private
+/storage/logs
+
+# User-generated media and local QA artifacts
+/public/images/
+/public/wallpapers/
+/storage/app/tmp/
+
