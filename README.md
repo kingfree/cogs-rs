@@ -1,5 +1,7 @@
 # COGS-RS
 
+> 仓库：https://github.com/kingfree/cogs-rs
+
 **用 Rust + Vue 3 重写的 [CmYkRgB123 Online Grading System](https://github.com/kingfree/cogs)。**
 
 > **未经完整测试与对标。** 这是一个进行中的重构实验：核心流程可运行，但仍有未覆盖的边界与未移植功能，请勿直接用于正式比赛或生产环境。

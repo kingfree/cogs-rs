@@ -198,3 +198,23 @@ npm run types:check
 - 代码里保留了少量历史包袱（如部分页面筛选仍在前端做）。
 
 结论：COGS-RS 是一次**负责任的现代化**——让 2012 年的系统在今天可读、可测、可维护；它不是一篇“2026 最新技术栈最佳实践”的样板，也不假装是。
+## 13. 隐私清理与开源
+
+### 13.1 移除的资源
+
+- 删除 `public/images`（108 个历史用户/题目上传图片）、`storage/app/legacy/site`（旧站镜像图片）、`docs/screenshots`（含真实用户名）、模板遗留图片（`resources/images/laravel.svg`、`sky.webp`、`public/favicon.ico`）。
+- `.gitignore` 新增 `/public/images/`、`/public/wallpapers/`、`/storage/app/tmp/`；数据库、`storage/app/legacy`、`storage/app/private`、`public/build`、`node_modules`、`target` 均不入库。
+- 测试使用内存数据库与临时 `COGS_SOURCE_DIR`，不会读写真实用户源码；清理测试不再删除开发存储。
+- 文档中的本机绝对路径已替换为 `<repo>` / `<upstream>` 占位；报告不再嵌入含用户名的截图。
+
+### 13.2 开源
+
+- 仓库：**https://github.com/kingfree/cogs-rs**（public，MIT）。
+- README 顶部声明：**未经完整测试与对标**，仅用于开发/教学/内网，不适用于正式比赛。
+- `docs/SPEC.md` 是给人类与 Agent 共读的规格：领域模型、权限、路由、评测协议、约束、验收清单。
+
+### 13.3 后续建议
+
+- 补全多测试点 zip 答案、plugin -1、逐点 diff、FPS 导入/导出、BBCode 迁移、邮件分页。
+- 生产化：PostgreSQL/Redis、容器与 CI、速率限制、可观测性、评测沙箱隔离。
+- 前端：按语言拆分 CodeMirror、优化共享 chunk、补 E2E 与可访问性自动化。
