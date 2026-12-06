@@ -60,8 +60,16 @@ cargo bench --bench perf   # 纯函数微基准 + 播种 200 题 / 1000 提交�
 ## 发布
 
 推送 `v*` 标签会触发 `.github/workflows/release.yml`：构建前端资源与 release 二进制，打包
-`cogs-<tag>-linux-x86_64.tar.gz`（含 `resources/views`、`public/`、`storage/` 骨架与 `.env.example`）
-并发布到 GitHub Releases。解包后 `./cogs migrate && ./cogs` 即可运行。
+`cogs-<tag>-linux-x86_64.tar.gz`（含 `resources/views`、`public/`、`storage/` 骨架与 `.env.example`），
+跑一遍迁移 + 启动冒烟测试后发布到 GitHub Releases。解包后：
+
+```bash
+tar -xzf cogs-<tag>-linux-x86_64.tar.gz && cd cogs-<tag>-linux-x86_64
+cp .env.example .env
+./cogs key:generate     # 必须：没有 APP_KEY 时页面返回 500
+./cogs migrate          # 必须：默认 APP_ENV=production 会拒绝迁移
+./cogs                  # Web 服务；另开终端 ./cogs queue:work 跑评测队列
+```
 
 ## 文档
 
