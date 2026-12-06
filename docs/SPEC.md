@@ -1,6 +1,5 @@
 # COGS 规格说明（Spec）
-> 读者：接手本项目的产品/工程同学，以及直接改代码的 Agent。
-> 事实基线：COGS-RS 仓库（当前工作树，含本轮重构改动）。
+> 读者：接手本项目的产品/工程同学，以及直接改代码的 Agent；事实基线：COGS-RS 仓库当前工作树。
 > 权威顺序：源码 > 本文 > `docs/upstream-*.md`（修复前的审计快照，行号会漂移，结论部分已过期）。行为变更必须同步本文；新增的"不做"写进 §1.2。
 
 ## 1. 目的与范围
@@ -56,7 +55,7 @@ COGS 是 kingfree/cogs（PHP 2.8.2.1，CmYkRgB123 Online Grading System）的现
 | `resources/js/layouts/AppLayout.vue` | 侧栏（248/72 可折叠）+ 顶栏 + 移动抽屉 + Toast + 页面过渡 |
 | `resources/js/lib/` | `markdown.ts`（渲染+净化+旧路径改写）、`result.ts`（字母→标签/色调）、`md5.ts`（Gravatar） |
 | `resources/css/app.css` | 三层 token、亮/暗、blue/classic、组件类、`prefers-reduced-motion` |
-| `tests/` | 24 个测试中的 21 个（§10.2） |
+| `tests/` | 36 个测试（另 3 个在 `src/console/import.rs`，§10.2） |
 | `docs/` `scripts/` | 本文件、`ui-design.md`、`refactor-report.md`、`upstream-*.md`；`ensure-mails.mjs`（补表）、`fixtures/`（A+B 样例） |
 
 四个必须知道的运行时目录：
@@ -226,20 +225,9 @@ AWAAT
 ### 9.1 输入 / 输出 / 机制
 输入 `storage/app/legacy/sql/cogs.sql`（phpMyAdmin MySQL dump，9.3 MB）。`src/console/import.rs` 内解析：单/双引号、反斜杠转义、双写引号、`NULL`、多行 `VALUES`。输出 14 张业务表：**先清空再插入**，单事务，按 500 行一批 `insert`。密码统一 `bcrypt("cogs")`，原 MD5 存 `legacy_password`（登录比对成功后自动升级 bcrypt）；`uid==1` 强制 `is_admin`；重复邮箱加 `{uid}-{n}-` 后缀；缺邮箱生成 `{username}@cogs.local`；`registered_at = regtime`。实测 **51,602 行 / 2.14s**（`docs/refactor-report.md` §5）。
 ### 9.2 表映射与行数
-| 原表 | 新表 | 行数 |
-| --- | --- | --- |
-| `userinfo` | `users` | 424 |
-| `problem` | `problems` | 1,075 |
-| `submit` | `submissions` | 41,721 |
-| `tag` | `problem_tags` | 1,582 |
-| `comments` | `comments` | 706 |
-| `compscore` | `contest_scores` | 5,348 |
-| `comptime` | `contest_rounds` | 170 |
-| `compbase` | `contest_series` | 155 |
-| `page` | `pages` | 25 |
-| `mail` | `mails` | 249 |
-| `category` / `groups` | `categories` / `user_groups` | 76 / 20 |
-| `privilege` / `settings` | `privileges` / `settings` | 19 / 32 |
+
+原表→新表映射见 `docs/upstream-schema.md` §1；实测行数（users 424 / problems 1,075 / submissions 41,721 / problem_tags 1,582 / comments 706 / contest_scores 5,348 / contest_rounds 170 / contest_series 155 / pages 25 / mails 249 / categories 76 / user_groups 20 / privileges 19 / settings 32）见 `docs/refactor-report.md` §5。
+
 ### 9.3 丢失项（验收必须登记）
 | 丢失 | 原因 |
 | --- | --- |
@@ -260,7 +248,9 @@ AWAAT
 | Lint/格式 | `cargo clippy --all-targets`、`cargo fmt`、`bun run check` / `bun run check:fix` |
 | 开发 | `bun run dev`（server + queue + vite 三进程） |
 | CI 等价 | `.github/workflows/ci.yml`：`cargo fmt --check` → `clippy -D warnings` → `cargo test`；`bun install --frozen-lockfile` → `types:check` → `check` → `build` |
-### 10.2 24 个测试（代码内可数）
+| 性能基准 | `cargo bench --bench perf`（`benches/perf.rs`，`harness = false`） |
+| 发布 | `.github/workflows/release.yml`：`v*` 标签或 `workflow_dispatch` 触发 → `bun install --frozen-lockfile` + `bun run build` + `cargo build --release --locked` → 打包 Linux 发行包（含 sha256）并创建 GitHub Release |
+### 10.2 39 个测试（代码内可数）
 | 文件 | 数量 | 覆盖 |
 | --- | --- | --- |
 | `tests/welcome.rs` | 1 | 首页 200 |
@@ -269,6 +259,8 @@ AWAAT
 | `tests/cogs_regressions.rs` | 4 | 已删用户的评论不 500、`{contest_round}` 绑定、孤儿权限、登录后 9 条路径（含 7 条后台）可达 |
 | `tests/cogs_security.rs` | 7 | 验证码、孤儿源码 GC 不动 `submissions`、权限码进后台/99 拒绝、受限题目出公共列表、全量重算、编辑用户、赛前隐藏题目（`hidden=true`） |
 | `tests/grading.rs` | 5 | 结果解析兼容（普通 `#[test]`）、逐点 `AWAEA`/60 分、plugin 2 vs 1、plugin 0 checker + 回退、language 3 单点答案 + 多点"需要 zip" |
+| `tests/cogs_units.rs` | 7 | 纯函数：权限判定规则、id 列表与测试数据名安全解析、settings 夹取、XML 工具、旧口令答案匹配、语言/插件/难度标签、结果字母解析（两种格式） |
+| `tests/cogs_http.rs` | 8 | HTTP 行为：公开页可达、私有页与未知路由关闭、`read_force` 门控、题目 XML 导出/导入往返与重复导入拒绝、提交入库并入队、信件仅收发双方可见、已结束比赛出榜与导出、页面 `read_force` 隐藏 |
 | `src/console/import.rs` | 3 | dump 转义/NULL/多行、用户映射与唯一邮箱、其余表映射（含 `login` 不映射） |
 
 注意：评测测试串行（`GRADING_LOCK`）、强制 `GRADER_BACKEND=native`、临时目录用 `Cleanup` 兜底；源码清理测试用 `COGS_SOURCE_DIR` 指临时目录，**绝不要指向 `storage/app/private`**。
@@ -341,8 +333,7 @@ cargo test; bun run types:check    # 提交前必跑
 - [ ] 移动端 390px 无横向滚动；`prefers-reduced-motion` 内容不丢；焦点可见。
 - [ ] 行为变更同步本文（尤其 §6 路由表、§7 协议、§10.5 已知坑）。
 ### 12.5 高频误区
-- "AGENTS.md 说是 React" → 实际 Vue 3，`.tsx` 不会被加载。
-- "改迁移文件省事" → 已有环境不会重跑，必须新增迁移并写 `has_column` 守卫。
-- "结果串就是文本" → 首行是机器协议（逐点字母，20 点换行），第二行起才是人类可读详情。
-- "测试数据随便放" → 必须 `storage/app/problems/{filename}/X.in` + `X.out`/`X.ans`，`X` 的数字后缀决定顺序，文件名须过 `safe_testdata_name`。
-- "内存限制测一下" → 非 Windows 后端不生效，别在 Linux/WSL 上写断言。
+
+- “结果串就是文本” → 首行是机器协议（逐点字母，20 点换行），第二行起才是人类可读详情。
+- “测试数据随便放” → 必须 `storage/app/problems/{filename}/X.in` + `X.out`/`X.ans`，`X` 的数字后缀决定顺序，文件名须过 `safe_testdata_name`。
+- “内存限制测一下” → 非 Windows 后端不生效，别在 Linux/WSL 上写断言。

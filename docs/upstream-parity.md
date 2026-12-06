@@ -1,14 +1,8 @@
 # 原站（PHP/COGS 2.8.2.1）→ 重构版（Laravel-for-Rust + Vue/Inertia）对标差距矩阵
 
-> 注：本文档是审计时的快照；其中 `scripts/import_dump.py` 已删除，数据导入现由 `src/console/import.rs` 实现。部分行号会随并行改动漂移，按符号名检索。
+> 审计快照（修复前）：多数结论已过期，见 `docs/SPEC.md` §10.5。`scripts/import_dump.py` 已删除，导入现由 `src/console/import.rs`。行号随并行改动漂移，按符号名检索。
 
-本文档由逐文件阅读两侧源码产出，供后续实现与测试直接取用。所有结论带 文件:行号。
-
-- 原站根目录：`<upstream>/cogs-master`（下称 upstream，实际路径按本机解压位置）
-- 重构根目录：`<repo>`（下称 rewrite）
-- 原站版本号：upstream include/sets.php:17（$cfg['Version']='2.8.2.1'）
-- 数据库映射见同目录 docs/upstream-schema.md
-- 行号快照：upstream 解压原件；rewrite 取 git HEAD af5a71e + 当时未提交工作树。若 src/、resources/ 被并行改动，行号可能漂移，按符号名检索。
+基线：upstream = `<upstream>/cogs-master`（版本 `2.8.2.1`，include/sets.php:17）；rewrite = `<repo>`（git HEAD af5a71e + 当时工作树）。每行结论带 文件:行号 证据；数据库映射见 `docs/upstream-schema.md`。
 
 ## 0. 读表约定
 
@@ -29,8 +23,6 @@
 
 rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 PHP 入口（不含 QuiXplorer）。全局中间件：src/http/middleware/handle_inertia_requests.rs:10-92（共享 props：auth/unreadMail/privileges/canManage/contestLive/contestUpcoming/categories/tail/siteHead/wallpaper/userStyle/navbarDark）。
 
----
-
 ## 1. 认证与注册
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -49,8 +41,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 退出 | user/dologout.php:1-11 | 清 session 跳首页 | POST /logout → auth.rs:145-148 | 已对齐 | 重构改为 POST（CSRF 保护），导航亦为 POST（AppLayout.vue:105） | - |
 | 找回密码 | user/lost.php:5-55 | 两步：输用户名 → 显示 pwdtipques → 校验 encode(ans)==pwdtipanshash → 把密码置空（encode("")），提示立刻登录改密 | GET/POST /password/forgot、POST /password/reset（auth.rs:150-217） | 部分 | 重构校验答案后直接设新密码并登录（auth.rs:213-215），比原站安全；缺「未设提示问题」时的独立失败分支（原站答错/无用户均异常，重构只给提示文案 auth.rs:172-176） | P2 |
 
----
-
 ## 2. 权限位（privilege）与用户组
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -63,8 +53,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 分组 CRUD | user/editgroup.php:1-63、doeditgroup.php:1-19 | 需 分组管理(44)；字段 gname/adminuid/parent/memo | groups::store/update（groups.rs:29-58），仅 admin | 部分 | 字段齐（parent_id/admin_user_id），权限从 44 变为 admin；无删除分组 | P1 |
 | 赋权 | user/privilege.php:11-91 | 任意 可以管理 者可进；按 uid+pri 插入/删除；列表分页 | GET/POST /admin/privileges、/delete（admin.rs:36-89） | 部分 | 字段与去重一致；重构仅 admin 可进，且赋权后服务端不生效（P0-1） | P0 |
 | 导航「管理」入口 | include/navigation.php:59-60 | 有此权限('可以管理') 才显示 | AppLayout.vue:89（canManage） | 已对齐 | 判定逻辑一致（support.rs:122-124） | - |
-
----
 
 ## 3. 用户模块
 
@@ -80,8 +68,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 头像 | include/gravatar.php:44-59 | 抓 Gravatar 到本地 images/gravatar/{md5}s{size} 缓存；失败留空文件 | resources/js/components/Gravatar.vue；Cravatar 镜像（users/Panel.vue:27-29） | 已对齐 | 不做本地缓存（避免写入），可接受 | P2 |
 | 建头像缓存 | user/dodelimg.php:1-15、user/index.php:130 | 删除本地缓存文件强制重建 | 无 | 有意不移植 | 无本地缓存即无此需求 | - |
 | 壁纸 | include/func.php:406-414、header.php:52 | images/background/{uid}.png 存在则设 body 背景，否则 0.png | users.wallpaper 字段 + AppLayout.vue:38-40（CSS 变量） | 已对齐 | 存储位置不同（DB 字段 vs 目录约定）；语义一致 | - |
-
----
 
 ## 4. 题目模块（CRUD / 分类 / 导入导出 / testdata）
 
@@ -110,8 +96,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 编辑器/高亮/公式 | include/editor.inc.php、hlighter.inc.php、mathjax.inc.php | KindEditor + SyntaxHighlighter + MathJax | components/HtmlEditor.vue、KatexHtml.vue、CodeBlock.vue | 已对齐 | 技术栈替换，能力覆盖 | - |
 | BBCode | include/func.php:456-503 | [b]/[i]/[u]/[img]/[url]/[color]/[size]/[code]/[label]/[quote]、@用户、(bgm01) 表情 | 无（改为 HTML + KaTeX 直出） | 缺失 | 历史评论/题面/信件中残留 BBCode 会原样露出标记 | P1 |
 
----
-
 ## 5. 评论
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -119,8 +103,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 评论列表 | problem/comments.php:1-165 | 可筛 pid/uid/aid/key；默认只显示 pagesize/6 条并给「全部评论」；侧栏显示评论者积分与通过数；仅本人可改；showcode 评论附代码链接 | GET /comments → comments::index（comments.rs:15-35），页 problems/Comments | 部分 | 无 aid（页面评论）筛选、无默认截断+「全部」入口、无回复/楼层、无积分侧栏 | P2 |
 | 发表/修改评论 | problem/comment.php:1-133、problem/sendcomments.php:1-28 | 登录即可；showcode 复选框仅题目评论有效；只能改自己的（comment.php:21-27）；回复时预填 @nick | POST /problems/{id}/comments（problems.rs:319-334）、POST /pages/{id}/comments（pages.rs:127-141） | 部分 | 无编辑、无删除、无回复预填、无 BBCode 引导；parent_id 字段存在（migrations/0001_01_01_000005_add_comment_threads.rs:4-10）但版式未用 | P1 |
 | 评论权限位 | include/privilege.inc.php:16-17（发表评论=51、管理评论=52） | 代码仅用「登录」判定，未真正调用 51/52 | 未使用 | 部分 | 两侧都未真正生效；重构同样只用登录 | P2 |
-
----
 
 ## 6. 提交与评测
 
@@ -144,8 +126,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 评测机 CRUD | submit/editgrader.php:1-46、doeditgrader.php:1-51 | 需 管理评测(61)；字段 address/priority/enabled/memo；start/stop 通过 socket | admin::store_grader/destroy_grader/start_grader/stop_grader（admin.rs:137-202） | 部分 | 字段齐；启停改为 spawn_worker/kill_pid（wsl.rs）；无编辑（只有新增/删除） | P2 |
 | 下载某点数据 | submit/testdata.php:1-14、submit/downloaddata.php:1-12 | 提交后若某点失败且本人或 查看数据(13)，可下载该点 .in/.ans | 无 | 缺失 | 与「逐点详情」一起缺失 | P1 |
 
----
-
 ## 7. 比赛
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -163,8 +143,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 系列（比赛）CRUD | contest/editcompbase.php:1-56、doeditcompbase.php:1-19 | 字段 cname/contains(101:102:103)/ouid | contests::store_series/update_series（contests.rs:185-215） | 部分 | contains 仍为冒号串（support.rs:36-45）；无题目选择器（需手填 pid 串） | P2 |
 | 取题目名 AJAX | contest/getproblem.php:1-8 | 按 pid 返回 probname | 无 | 任意 | 前端内联即可，可不移植 | P2 |
 
----
-
 ## 8. 信件
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -174,8 +152,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 发信 | mail/send.php:1-17 | 按收件人 uid 投递；标题/正文必填 | POST /mail → mails::store（mails.rs:54-71） | 部分 | 重构按用户名寻址（mails.rs:45-60）；原站按 uid → 老链接/老数据里的 uid 不能直接用；无 BBCode | P2 |
 | 信件入口 | include/navigation.php:68-71 | 未读数 doing、未读发出数 todo | handle_inertia_requests.rs:12-29 + AppLayout.vue:100-104 | 已对齐 | 语义一致（收件未读/发件未读） | - |
 
----
-
 ## 9. 页面（CMS）
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -184,8 +160,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 页面详情 | page/page.php:1-121 | readforce 校验 + 组内可见（page.php:22-32）；作者/创建时间/分组/上次编辑；内嵌评论（含楼层/回复/给作者发信） | GET /pages/{page} → pages::show（pages.rs:34-50） | 部分 | 缺 group 判定；缺作者/分组/编辑时间信息；评论仅列表 + 发表框 | P1 |
 | 新建/编辑页面 | page/editpage.php:1-81、doeditpage.php:1-26 | 需 修改页面(15)；字段 title/force/group/text；支持删除 | pages::create/store/edit/update（pages.rs:52-116），页 pages/Edit | 部分 | 表单无 group_id（PageForm，pages.rs:71-78）→ 页面无法限定分组；无删除页面 | P1 |
 | 页面评论 | page/page.php:63-114、problem/sendcomments.php:18-19 | 评论按 aid 存储（comments.aid） | POST /pages/{id}/comments（pages.rs:127-141，写 page_id） | 已对齐 | 字段等价；缺楼层/回复 UI | P2 |
-
----
 
 ## 10. 管理后台
 
@@ -203,8 +177,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 分类管理 | problem/catelist.php、editcate.php、doeditcate.php | 见 §4 | categories::*，页 admin/Categories | 部分 | 见 §4 | P2 |
 | 分组管理 | user/grouplist.php、editgroup.php | 见 §2 | groups::*，页 admin/Groups | 部分 | 见 §2 | P1 |
 
----
-
 ## 11. 首页 / 公告 / wallpaper / userStyle
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
@@ -221,16 +193,12 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 站点开关 | docs/cojs.sql:314（limit_siteopen） | 播种但代码从未使用 | 无 | 已对齐 | 两侧都未实现；如需维护模式应显式新增 | - |
 | 页脚版本/耗时 | include/footer.php、func.php:155-167 | 显示版本、查询次数、耗时 | AppLayout.vue:127（仅固定一行） | 部分 | 缺 %processtime%/%querytimes%（需中间件计时） | P2 |
 
----
-
 ## 12. 帮助与文档
 
 | 原站页面/动作 | 原站 URL/文件 | 关键行为与权限 | 重构版对应实现 | 状态 | 差距说明 | 优先级 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 帮助首页 | docs/index.php:1-27 | 左栏 global_about + 站点地图按钮 + 结果字母表 APWTMECRD 图例；右栏 global_help | GET /help → home::help（home.rs:101-112），页 help/Show | 部分 | 缺 global_about、缺评测结果图例（字母协议取消后图例也无从谈起，见 P0-7） | P1 |
 | 站点地图 | docs/map.php:1-68 | 分类/页面/题目/比赛/用户/文档 全站索引 + global_map | 无 | 缺失 | SEO 与可达性入口缺失 | P2 |
-
----
 
 ## 13. 评测机后端（grader）
 
@@ -240,8 +208,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 编译封装 | grader/grade.php:19-52、grader/stdlib.php:1-314 | 语言到编译命令映射；timelimit 20 包裹编译 | grade_submission.rs:237-324 | 部分 | 硬编码 gcc/g++/fpc/python 与 -O2/-std=c++17；无 stdlib.php 的扩展库 | P2 |
 | grader 欢迎页 | grader/welcome.php:1-24 | 展示评测机自检信息 | 无 | 有意不移植 | 本地 worker 由 /admin/graders 心跳代替 | - |
 | 评测机守护 | grader/timelimit（二进制）、grader/plugin.php | timelimit 限时执行；plugin.php 为判题插件接口 | sandbox.rs（资源限制）、jobs/compare.rs | 部分 | 插件生态（{data}/{pname}/spj、plugin.php）不复存在，见 P0-8 | P0 |
-
----
 
 ## 14. 不移植清单（需验收显式豁免）
 
@@ -256,8 +222,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | include/JSON.php | include/JSON.php:1-684 | PHP4 时代 JSON 兼容库，无调用点 |
 | KindEditor 目录 | include/editor.inc.php | 改为 HtmlEditor.vue |
 | 论坛/讨论区 | admin/index.php:45（注释掉的 discuss/index.php） | 上游未实现 |
-
----
 
 ## 15. 汇总、实施顺序与测试锚点
 
@@ -284,7 +248,7 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 
 ### 15.3 测试锚点（建议新增的集成测试）
 
-现有测试仅 4 个：tests/api.rs:3、tests/cogs_features.rs:6,14,22、tests/welcome.rs:3。
+现有测试 39 项（含 `tests/cogs_units.rs` 纯函数、`tests/cogs_http.rs` HTTP 行为，清单见 `docs/SPEC.md` §10.2）。
 
 | 场景 | 断言要点 | 关联差距 |
 | --- | --- | --- |
@@ -300,8 +264,6 @@ rewrite src/routes/web.rs:11-104 共 43 条路由；对照 upstream 的 68 个 P
 | 老数据 | 迁移后任一老 sid 的 /submissions/{sid} 能返回源码 | P0-10 |
 | 积分 | 通过难度 2 的题 → grade 增加 (2+1)*100*0.02=6 | P1-1 |
 | testmode | testmode=1 且具 14 权限 → 不新增 submissions 行 | P1-7 |
-
----
 
 ## 附：逐模块 P0/P1 速查（供排期）
 

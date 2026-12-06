@@ -5,9 +5,7 @@
 
 ## 0. 设计方向
 
-**一句话：像一份排版严谨的技术刊物，而不是一张后台表格。** 信息密度保留 OJ 的专业效率，用暖纸底色、发丝线、克制的青绿强调色和清晰的字号阶梯建立呼吸感；所有交互状态都明确、键盘可达、暗色模式与浅色模式同权。
-
-目标不是“好看的特效页”，而是让用户连续做三件事时不累：找题、看记录、管数据。
+**一句话：像一份排版严谨的技术刊物，而不是一张后台表格。** 信息密度保留 OJ 的专业效率，用暖纸底色、发丝线、克制的青绿强调色和清晰的字号阶梯建立呼吸感；所有交互状态都明确、键盘可达、暗色模式与浅色模式同权。目标不是“好看的特效页”，而是让用户连续做三件事时不累：找题、看记录、管数据。
 
 ## 1. 设计原则
 
@@ -23,30 +21,18 @@
 
 ### 2.1 直接采用的规则
 
-| 规则 | 来源 | 在本项目中的落点 |
-| --- | --- | --- |
-| 可访问性优先（对比度、焦点、键盘、标签） | <code>ui-ux-pro-max/SKILL.md</code> §Rule Categories by Priority 第 1 类 Accessibility（CRITICAL） | 全站焦点环、跳转链接、表单标签、图标按钮命名 |
-| 正常文本 4.5:1、大字 3:1；非文本控件 3:1 | <code>ui-ux-pro-max/references/quick-reference.md</code> §1 <code>color-contrast</code>、§6 <code>color-accessible-pairs</code> | 全部语义色 token；暗色单独校准 |
-| 可见焦点环 2–4px；焦点不被 sticky 元素遮挡 | 同上 §1 <code>focus-states</code>、<code>focus-not-obscured</code> | <code>:focus-visible { outline: 2px solid var(--cogs-focus); outline-offset: 2px }</code> |
-| 图标按钮必须有可访问名称；装饰图标从无障碍树隐藏 | 同上 §1 <code>aria-labels</code>、<code>icon-context</code>；<code>pro-rules.md</code> Icons 表 | <code>Icon.vue</code> 的 <code>label</code> 属性；所有 icon-only 按钮带 <code>aria-label</code> |
-| 不用 emoji 当结构图标，统一 SVG | <code>quick-reference.md</code> §4 <code>no-emoji-icons</code>；<code>pro-rules.md</code> Icons 表 | <code>Icon.vue</code> 24×24 线性图标，stroke 1.75 |
-| 语义色 token，不在组件里写死 hex | <code>design-system/references/semantic-tokens.md</code>；§6 <code>color-semantic</code> | 三层 token，组件只引用 <code>--cogs-*</code> |
-| 三层 token：primitive → semantic → component | <code>design-system/references/token-architecture.md</code> | <code>:root</code> 原语值 → 语义别名 → 组件类；<code>@theme inline</code> 映射到 Tailwind |
-| 按钮尺寸/变体/状态表；表格对齐与行高 | <code>design-system/references/component-specs.md</code> Button、Table 两节 | 按钮 28/34/40px；表格数字列右对齐、文本列左对齐 |
-| 焦点环 2px + 2px offset；禁用态 50% 且语义化 | <code>design-system/references/states-and-variants.md</code> Focus Ring Spec / Disabled States | <code>.btn:disabled</code>、<code>aria-disabled</code>、焦点环规格 |
-| 间距 4/8/12/16/24/32/48/64 的节奏 | <code>taste-skill/references/system.md</code> Base 的 spacing scale；<code>quick-reference.md</code> §5 <code>spacing-scale</code> | 组件内边距与页面纵向节奏只用这套值 |
-| 正文 16px、行高 1.5–1.8、阅读宽度约 62–72 字符 | <code>taste-skill/references/system.md</code> Type；<code>quick-reference.md</code> §6 <code>line-height</code>、<code>line-length</code> | <code>.prose-cogs</code> 正文 15px/1.75、最大 72ch；长文页面用 16px |
-| 数据列、价格、计时使用 tabular-nums | <code>quick-reference.md</code> §6 <code>number-tabular</code> | <code>.cogs-table</code>、分页、计数、徽章数字统一等宽数字 |
-| 弹窗焦点：打开移入、Tab 循环、Esc 关闭、关闭归还焦点 | <code>quick-reference.md</code> §8 <code>dialog-focus</code>（WAI-ARIA APG） | <code>Dialog.vue</code> 的焦点陷阱与焦点归还 |
-| Toast 3–5 秒自动消失、不抢焦点、<code>aria-live="polite"</code> | <code>quick-reference.md</code> §8 <code>toast-dismiss</code>、<code>toast-accessibility</code> | <code>Toast.vue</code> 默认 4000ms，<code>role="status"</code> |
-| 列表空状态要有说明和下一步动作 | <code>quick-reference.md</code> §8 <code>empty-states</code>、§10 <code>empty-data-state</code> | <code>EmptyState.vue</code>、<code>DataTable</code> 空行 |
-| 排序表格用 <code>aria-sort</code> 表示当前方向 | <code>quick-reference.md</code> §10 <code>sortable-table</code> | <code>DataTable</code> 可排序表头 |
-| 大屏用侧边栏，小屏用抽屉/顶栏 | <code>quick-reference.md</code> §9 <code>adaptive-navigation</code> | <code>AppLayout</code> ≥1024 左侧栏，&lt;1024 抽屉 |
-| 当前页在导航中有明确高亮；3 层以上用面包屑 | <code>quick-reference.md</code> §9 <code>nav-state-active</code>、<code>breadcrumb-web</code> | 侧栏 <code>aria-current="page"</code> + 顶栏面包屑 |
-| 动效 token、缓动、退出快于进入、只动 transform/opacity | <code>taste-skill/references/motion.md</code> Tokens、The hover layer、Never | 120/160/200ms；<code>cubic-bezier(.2,.8,.2,1)</code>；不做宽高动画 |
-| <code>prefers-reduced-motion</code> 下有终态、不隐藏内容 | <code>motion.md</code> Reduced motion；<code>quick-reference.md</code> §1 <code>reduced-motion</code> | 全局 reduced-motion 降级；焦点/内容不依赖动画 |
-| 键盘检查：可访问名称、alt、字段标签、标题层级、tabindex、焦点环、菜单状态 | <code>taste-skill/references/gate.md</code> “Keyboard and head” 一节 | 交付前逐项自检（见 §10） |
-| 一套按钮/卡片/圆角/链接；不做第二种视觉语言 | <code>taste-skill/SKILL.md</code> House rules、Checklist “One system”；<code>system.md</code> 开头 | 组件类与 token 的单一来源 |
+来源（<code>ui-ux-pro-max</code>、<code>design-system/references</code>、<code>taste-skill/references</code>）已逐条落到本文各节：
+
+| 规则 | 落点 |
+| --- | --- |
+| 对比度 4.5:1 / 3:1、可见焦点环 2–4px 且不被 sticky 遮挡、图标按钮必须有可访问名称、装饰图标 aria-hidden、禁用态语义化 | §3.5、§11 |
+| 三层 token（primitive → semantic → component）、组件内不写死 hex、暗色只覆盖语义层 | §3.1–§3.5 |
+| 按钮尺寸/变体/状态、表格对齐与行高、等宽数字 | §4.2、§7.2、§7.10 |
+| 间距节奏、阅读宽度 62–72 字符、行高 1.5–1.8 | §4.2、§5.1 |
+| 弹窗焦点（移入/循环/Esc/归还）、Toast 3–5s + <code>aria-live="polite"</code>、空状态要有说明与下一步、<code>aria-sort</code> | §7.10–§7.17 |
+| 大屏侧栏 / 小屏抽屉、当前页高亮、≥3 层用面包屑 | §10 |
+| 动效 token、退出快于进入、只动 transform/opacity、reduced-motion 有终态 | §6 |
+| 交付前键盘与无障碍自检 | §11 |
 
 ### 2.2 有意的偏离
 
@@ -63,7 +49,7 @@
     Semantic（语义）       --cogs-bg、--cogs-surface、--cogs-ink、--cogs-accent …
     Component（组件）      .btn、.card、.cogs-table 等只消费语义变量
 
-来源：<code>design-system/references/token-architecture.md</code>。暗色只覆盖语义层，不复制组件。
+暗色与 blue/classic 只覆盖语义层，不复制组件类。
 
 ### 3.2 Light / Dark 语义色
 
@@ -106,8 +92,6 @@
 | <code>blue</code> | 只替换 accent 系（蓝 #1d4ed8），中性色与布局不变 |
 | <code>classic</code> | 只替换 accent 系（近黑 #2f3437），中性色与布局不变 |
 
-来源：需求约束 + <code>design-system</code> 的语义层主题切换思想（<code>semantic-tokens.md</code> Dark Mode Overrides）。
-
 ### 3.5 使用规则
 
 - 组件内**只允许**写 <code>var(--cogs-…)</code> 或语义工具类，禁止 <code>#0f6b66</code> 这类原语 hex。
@@ -140,14 +124,7 @@
 | 装饰性 micro | 11 / 1.4 | 500 | kbd、品牌副标、计数；不用于正文 |
 | 长文阅读 | 15–16 / 1.75 | 400 | <code>.prose-cogs</code>、题面、公告 |
 
-规则：
-
-- 正文不使用 11px 以下字号；11px 只用于非关键的装饰性 micro 文本。
-- 标题用 <code>text-wrap: balance</code>，段落用 <code>text-wrap: pretty</code>；中文正文不额外加字距。
-- 表格、分数、用时、内存、计数统一 <code>font-variant-numeric: tabular-nums</code>，避免数字跳动。
-- 阅读宽度：<code>.prose-cogs</code> 最大 72ch；详情页正文列不超过 72ch。
-
-来源：<code>taste-skill/references/system.md</code> Type（16px 阅读文本、13px 标签、不得小于 13px）与 <code>layout-v4.md</code> §5；数据密集场景按 §2.2 的偏离说明降为 13–14px。
+规则：正文不小于 11px（11px 只用于非关键 micro 文本）；标题 <code>text-wrap: balance</code>、段落 <code>text-wrap: pretty</code>，中文不加字距；表格/分数/用时/内存/计数统一 <code>tabular-nums</code>；<code>.prose-cogs</code> 与详情正文列最大 72ch。
 
 ## 5. 间距、圆角、阴影、边框
 
@@ -164,8 +141,6 @@
 | 页面纵向 | 顶部 22–28px，底部 40–56px |
 | 区块之间 | 24–32px；不要用 8px 硬隔开两个不同层级 |
 
-来源：<code>system.md</code> Base（4–128 的 spacing scale）、<code>quick-reference.md</code> §5 <code>spacing-scale</code>。
-
 ### 5.2 圆角
 
 | Token | 值 | 用途 |
@@ -179,10 +154,8 @@
 
 ### 5.3 阴影与边框
 
-- **默认无阴影。** 层级靠 1px 发丝线 + 表面色差建立；这是控制台，不是浮层展览。
-- <code>--cogs-shadow-sm</code>：仅卡片/输入等极轻的贴合感；<code>--cogs-shadow-md</code>：下拉、弹出层；<code>--cogs-shadow-lg</code>：对话框、移动抽屉。
-- 边框：<code>--cogs-line</code> 用于分隔与卡片；<code>--cogs-line-strong</code> 用于需要明确边界的控件。
-- 禁止内阴影、发光、彩色阴影、双边框。
+- **默认无阴影**：层级靠 1px 发丝线 + 表面色差建立。阴影只在浮层用：<code>--cogs-shadow-sm</code> 卡片/输入的极轻贴合、<code>-md</code> 下拉与弹出层、<code>-lg</code> 对话框与移动抽屉。
+- 边框：<code>--cogs-line</code> 用于分隔与卡片，<code>--cogs-line-strong</code> 用于需要明确边界的控件；禁止内阴影、发光、彩色阴影、双边框。
 
 ## 6. 动效
 
@@ -203,9 +176,6 @@
 - 焦点环**不做过渡**，出现即完整。
 - <code>prefers-reduced-motion: reduce</code> 下：过渡时长归零，hover/active 位移与进出场位移置为 none，动画只保留终态；加载 spinner 改为静态图标 + <code>aria-busy</code>；不隐藏任何内容。
 - 加载态用骨架屏（<code>.skeleton</code>）或按钮内 spinner；骨架屏是唯一允许的持续动画，且只在加载期间存在。
-
-来源：<code>taste-skill/references/motion.md</code> Tokens / Reduced motion / Never；<code>quick-reference.md</code> §7 <code>duration-timing</code>、<code>transform-performance</code>、<code>easing</code>、<code>exit-faster-than-enter</code>。
-
 
 ### 6.3 动效清单
 
@@ -234,10 +204,8 @@ Inertia 路由变化时，<code>AppLayout</code> 用 Vue <code>Transition</code>
 
 实现要点：
 
-- 只改变 <code>opacity</code> 与 <code>transform</code>，不改变高度、边距或定位，因此不会触发布局跳动。
-- 进入 160ms、退出 120ms；退出快于进入，符合 <code>motion.md</code> 的退出节奏。
-- <code>AppLayout</code> 目前随 Inertia 页面组件重建，所以实际体验为每次导航的“进入过渡”；如果后续改为持久布局（页面级 layout），同一段代码会自动获得旧页面的退出过渡，不需要改页面。
-- <code>prefers-reduced-motion: reduce</code> 下过渡时长归零，页面直接显示终态。
+- 只改变 <code>opacity</code> 与 <code>transform</code>（不动高度/边距/定位，避免布局跳动）；进入 160ms、退出 120ms，退出快于进入。
+- <code>AppLayout</code> 目前随 Inertia 页面组件重建，实际只看到“进入过渡”；改为持久布局后同一段代码自动获得旧页面的退出过渡。reduced-motion 下过渡归零、直接显示终态。
 
 ## 7. 组件规格
 
@@ -282,11 +250,6 @@ Inertia 路由变化时，<code>AppLayout</code> 用 Vue <code>Transition</code>
 插槽：<code>header</code>、<code>actions</code>、默认、<code>footer</code>。
 规则：卡片不嵌套卡片；表格型内容优先用 <code>DataTable</code>（自带容器），不要再套 Card 形成双边框。
 
-    <Card title="最新题目" description="最近更新的 8 道题">
-        <template #actions><Button variant="ghost" size="sm">全部</Button></template>
-        ...
-    </Card>
-
 ### 7.4 PageHeader
 
 | Prop | 类型 | 说明 |
@@ -296,10 +259,6 @@ Inertia 路由变化时，<code>AppLayout</code> 用 Vue <code>Transition</code>
 | <code>eyebrow</code> | string | 标题上方的 mono 小标签 |
 
 插槽：<code>actions</code>（右侧操作）、<code>meta</code>（标题下的额外信息）。
-
-    <PageHeader title="题目" description="按难度、标签和通过率检索题库">
-        <template #actions><Button variant="primary" icon="plus">新建题目</Button></template>
-    </PageHeader>
 
 ### 7.5 Field
 
@@ -356,9 +315,6 @@ Inertia 路由变化时，<code>AppLayout</code> 用 Vue <code>Transition</code>
 | <code>dot</code> | boolean | false | 前置小圆点 |
 
 规则：状态徽章必须有文字，颜色不能是唯一信息；数字使用等宽数字。
-
-    <Badge variant="success" dot>通过</Badge>
-    <Badge variant="warn">进行中</Badge>
 
 ### 7.10 DataTable
 
@@ -505,96 +461,60 @@ Props：<code>links</code>（<code>{url,label,active}[]</code>）、<code>ariaLa
 ### 8.1 列表页（题目 / 记录 / 用户 / 比赛）
 
     <PageHeader title="题目" description="按难度、标签和通过率检索题库">
-        <template #actions>
-            <Button variant="secondary" icon="filter">筛选</Button>
-            <Button variant="primary" icon="plus">新建题目</Button>
-        </template>
+        <template #actions><Button variant="secondary" icon="filter">筛选</Button><Button variant="primary" icon="plus">新建题目</Button></template>
     </PageHeader>
-
     <form class="mb-4 flex flex-wrap items-end gap-2">
         <Field label="难度"><Select :options="difficulties" /></Field>
         <Field label="关键词"><Input name="key" placeholder="PID / 标题 / 文件名" /></Field>
         <Button type="submit" variant="secondary">检索</Button>
     </form>
-
     <DataTable :columns="columns" :rows="rows" row-key="id" :sort-key="sortKey" :sort-direction="sortDirection" />
     <Pagination class="mt-4" :links="links" />
 
-规则：
-
-- 筛选区不放进卡片里再加一层边框；筛选条件多时用一行 flex-wrap，最多两行。
-- 表格是页面主体，不再套 Card；空状态和加载态由 DataTable 处理。
-- 主操作放标题右侧；破坏性操作不放标题右侧。
+规则：筛选区不再套卡片，最多两行 flex-wrap；表格是页面主体，空态/加载态交给 DataTable；主操作放标题右侧，破坏性操作不放。
 
 ### 8.2 详情页（题目 / 提交 / 比赛）
 
     <PageHeader :title="problem.name" :description="problem.filename">
-        <template #meta>
-            <Badge variant="accent">P{{ problem.id }}</Badge>
-            <span class="text-xs text-muted">时间限制 {{ problem.timeLimit }}s</span>
-        </template>
-        <template #actions>
-            <Button variant="primary">提交代码</Button>
-        </template>
+        <template #meta><Badge variant="accent">P{{ problem.id }}</Badge></template>
+        <template #actions><Button variant="primary">提交代码</Button></template>
     </PageHeader>
-
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Card title="题目描述"><div class="prose-cogs">...</div></Card>
-        <aside class="space-y-4">
-            <Card title="统计">...</Card>
-            <Card title="相关题目">...</Card>
-        </aside>
+        <aside class="space-y-4"><Card title="统计">...</Card><Card title="相关题目">...</Card></aside>
     </div>
 
-规则：正文列 <code>minmax(0,1fr)</code> 防止代码块撑破；侧栏 280–320px；移动端单列，侧栏在正文之后。
+规则：正文列 <code>minmax(0,1fr)</code> 防代码块撑破；侧栏 280–320px；移动端单列，侧栏在正文之后。
 
 ### 8.3 表单页（设置 / 新建 / 编辑）
 
-    <PageHeader title="设置" description="修改个人资料与外观" />
     <form class="max-w-2xl space-y-4" @submit.prevent="save">
         <Card title="基本资料">
-            <div class="space-y-4">
-                <Field label="昵称" :error="errors.name"><Input v-model="form.name" name="name" /></Field>
-                <Field label="邮箱" hint="用于头像与通知" :error="errors.email"><Input v-model="form.email" type="email" name="email" /></Field>
-                <Field label="个人介绍"><Textarea v-model="form.memo" :rows="5" name="memo" /></Field>
-            </div>
-            <template #footer>
-                <Button variant="secondary" type="button">取消</Button>
-                <Button variant="primary" type="submit" :loading="saving">保存</Button>
-            </template>
+            <Field label="昵称" :error="errors.name"><Input v-model="form.name" name="name" /></Field>
+            <Field label="邮箱" hint="用于头像与通知" :error="errors.email"><Input v-model="form.email" type="email" name="email" /></Field>
+            <template #footer><Button variant="secondary" type="button">取消</Button><Button variant="primary" type="submit" :loading="saving">保存</Button></template>
         </Card>
     </form>
 
-规则：单列表单最大 640–720px；标签在字段上方；错误在字段下方并通过 Field 自动关联；提交按钮保持可用直到请求发出（<code>quick-reference.md</code> §8 <code>submit-not-pre-disabled</code>）。
+规则：单列表单最大 640–720px；标签在字段上方、错误在字段下方并由 Field 关联；提交按钮保持可用直到请求发出（<code>submit-not-pre-disabled</code>）。
 
 ### 8.4 仪表盘（首页 / 后台）
 
-    <PageHeader title="后台管理" description="内容、评测、用户与系统设置" />
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Card title="题目">...</Card>
-        <Card title="评测">...</Card>
-        <Card title="用户">...</Card>
-    </div>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"><Card title="题目">...</Card><Card title="评测">...</Card><Card title="用户">...</Card></div>
 
-规则：卡片同一行等高；每张卡只放一个主题；数字指标用 22–30px 等宽数字 + 12px 标签；不要把所有入口堆成 20 个同权按钮。
+规则：同行卡片等高；每张卡一个主题；数字指标用 22–30px 等宽数字 + 12px 标签；不要堆 20 个同权入口。
 
 ### 8.5 认证页（登录 / 注册 / 找回密码）
 
-    <div class="mx-auto w-full max-w-md py-10">
-        <Card title="登录" description="使用 COGS 账号继续">
-            <form class="space-y-4" method="post" action="/login">
-                <Field label="用户名"><Input name="username" autocomplete="username" /></Field>
-                <Field label="密码"><Input name="password" type="password" autocomplete="current-password" /></Field>
-                <Button type="submit" variant="primary" block>登录</Button>
-            </form>
-            <template #footer>
-                <Link href="/register" class="text-sm text-accent">注册</Link>
-                <Link href="/password/forgot" class="text-sm text-accent">忘记密码</Link>
-            </template>
-        </Card>
-    </div>
+    <div class="mx-auto w-full max-w-md py-10"><Card title="登录" description="使用 COGS 账号继续">
+        <form class="space-y-4" method="post" action="/login">
+            <Field label="用户名"><Input name="username" autocomplete="username" /></Field>
+            <Field label="密码"><Input name="password" type="password" autocomplete="current-password" /></Field>
+            <Button type="submit" variant="primary" block>登录</Button>
+        </form>
+    </Card></div>
 
-规则：认证页不显示侧栏分类；表单最大 420px；密码支持 password manager 与粘贴；错误保留输入值。
+规则：不显示侧栏分类；表单最大 420px；密码支持 password manager 与粘贴；错误保留输入值。
 
 ## 9. Tailwind 与 CSS 类映射
 
@@ -616,14 +536,7 @@ Props：<code>links</code>（<code>{url,label,active}[]</code>）、<code>ariaLa
 | <code>font-display</code> | <code>--font-display</code> | 品牌衬线 |
 | <code>tnum</code>（自定义类） | — | 等宽数字 |
 
-兼容类（不得删除，现有页面依赖）：
-
-- <code>.cogs-shell</code>：根容器、壁纸层、底色。
-- <code>.cogs-nav</code> 与 <code>.cogs-nav.inverse</code>：顶栏与深色导航。
-- <code>.cogs-panel</code>：白底面板（现为 surface + 发丝线 + 13px 圆角）。
-- <code>.cogs-table</code>：全站数据表；移动端自动横向滚动。
-- <code>.prose-cogs</code>：题面/公告排版。
-- <code>.doing</code> / <code>.todo</code> / <code>.ok</code> / <code>.no</code>：状态文字色。
+兼容类（不得删除，现有页面依赖）：<code>.cogs-shell</code>（根容器/壁纸/底色）、<code>.cogs-nav</code> 与 <code>.cogs-nav.inverse</code>（顶栏与深色导航）、<code>.cogs-panel</code>（白底面板，现为 surface + 发丝线 + 13px 圆角）、<code>.cogs-table</code>（全站数据表，移动端自动横向滚动）、<code>.prose-cogs</code>（题面/公告排版）、<code>.doing</code>/<code>.todo</code>/<code>.ok</code>/<code>.no</code>（状态文字色）。
 
 ## 10. 响应式断点
 
@@ -635,63 +548,45 @@ Props：<code>links</code>（<code>{url,label,active}[]</code>）、<code>ariaLa
 | 1024–1279 | 固定左侧栏 248px（可折叠 72px）；内容最大 1320px；gutter 32px |
 | ≥1280 | 同上，内容居中；三列卡片可用 |
 
-- 侧栏折叠状态写入 <code>localStorage["cogs.sidebar"]</code>，只影响桌面端；移动端抽屉始终显示完整标签。
-- 表格：&lt;768px 时裸 <code>.cogs-table</code> 变为可横向滚动的块级容器；DataTable 由 <code>.data-table-wrap</code> 承担滚动，页面本身不产生横向滚动。
-- 动效在移动端不额外加速；不给触屏做 pointer 模拟。
-- 任何断点都不得出现横向页面滚动；用 Chrome 390/768/1024/1440 四档检查。
+- 侧栏折叠状态写入 <code>localStorage["cogs.sidebar"]</code>（仅桌面）；移动端抽屉始终显示完整标签。表格 &lt;768px 时 <code>.cogs-table</code> 变为可横向滚动容器，DataTable 由 <code>.data-table-wrap</code> 承担滚动，页面本身不产生横向滚动。
+- 动效在移动端不额外加速，不给触屏做 pointer 模拟；任何断点都不得出现横向页面滚动（用 Chrome 390/768/1024/1440 四档检查）。
 
 ## 11. 可访问性清单
 
 交付前逐项确认：
 
-- [ ] 正文对比度 ≥ 4.5:1；大字 ≥ 3:1；暗色单独检查。
-- [ ] 所有 icon-only 按钮有 <code>aria-label</code>；装饰图标 <code>aria-hidden="true"</code>。
-- [ ] 所有表单字段有可见 <code>&lt;label for&gt;</code>；错误通过 <code>aria-describedby</code> 关联；错误同时有文字。
-- [ ] 标题层级从 h1 逐级向下，不跳级；页面只有一个 h1。
-- [ ] 跳转链接是第一个可 Tab 元素，获得焦点时可见。
-- [ ] 焦点环 2px、offset 2px，出现即完整，不被 sticky 顶栏遮挡。
-- [ ] Tab 顺序与视觉顺序一致；没有 >0 的 tabindex。
+- [ ] 正文对比度 ≥ 4.5:1；大字 ≥ 3:1；暗色单独检查；状态不只靠颜色（通过/失败同时有文字或图标）。
+- [ ] 所有 icon-only 按钮有 <code>aria-label</code>；装饰图标 <code>aria-hidden="true"</code>；图片有 alt（装饰图为空 alt）。
+- [ ] 所有表单字段有可见 <code>&lt;label for&gt;</code>；错误经 <code>aria-describedby</code> 关联且同时有文字；不阻止粘贴与密码管理器。
+- [ ] 标题层级从 h1 逐级向下不跳级，页面只有一个 h1；页面 <code>lang="zh-CN"</code>。
+- [ ] 跳转链接是第一个可 Tab 元素且聚焦时可见；焦点环 2px、offset 2px，出现即完整，不被 sticky 顶栏遮挡。
+- [ ] Tab 顺序与视觉顺序一致；没有 &gt;0 的 tabindex。
 - [ ] 对话框打开后焦点移入、Tab 循环、Esc 关闭、关闭后焦点归还触发者。
-- [ ] Tabs 支持方向键 / Home / End；Dropdown 支持 Esc / 上下键；菜单按钮报告 <code>aria-expanded</code>。
-- [ ] 状态不只靠颜色：通过/失败同时有文字或图标。
-- [ ] 表格可排序时 <code>aria-sort</code> 正确；表头 <code>scope="col"</code>；空状态有说明。
-- [ ] Toast 使用 <code>aria-live="polite"</code>，不抢焦点；错误不依赖自动消失的 Toast。
+- [ ] Tabs 支持方向键 / Home / End；Dropdown 支持 Esc / 上下键并报告 <code>aria-expanded</code>。
+- [ ] 表格可排序时 <code>aria-sort</code> 正确、表头 <code>scope="col"</code>、空状态有说明。
+- [ ] Toast 使用 <code>aria-live="polite"</code> 且不抢焦点；错误不依赖自动消失的 Toast；404/错误页有明确返回路径。
 - [ ] <code>prefers-reduced-motion</code> 下无位移、无持续动画，内容不隐藏。
 - [ ] 触控目标：桌面 24×24 以上；移动端主要控件 36–44px，图标按钮 36px 且间距 ≥8px。
-- [ ] 不阻止粘贴、不阻止密码管理器；认证流程可用键盘完成。
-- [ ] 页面 <code>lang="zh-CN"</code>；图片有 alt（装饰图为空 alt）。
-- [ ] 404/错误页也有明确返回路径，不出现死胡同。
-
-对应 <code>taste-skill/references/gate.md</code> 的 <code>a11y-name</code>、<code>img-alt</code>、<code>field-label</code>、<code>heading-order</code>、<code>tabindex</code>、<code>focus-ring</code>、<code>menu-toggle</code> 检查项。
 
 ## 12. 反模式清单
 
 - ❌ emoji 当导航/状态图标；混用线性与填充图标。
-- ❌ 在组件里写 <code>#0f6b66</code>、<code>bg-[#...]</code>；主题切换时颜色不跟随。
-- ❌ 玻璃拟态、彩色渐变、发光、彩色阴影、内阴影、装饰性 blur。
-- ❌ 卡片套卡片、表格套卡片形成双边框。
-- ❌ 2012 式粗边框表格、斑马纹 + 全边框 + 居中数字。
-- ❌ 滚动入场、视差、自动轮播、无限脉冲、闪烁状态点。
+- ❌ 在组件里写 <code>#0f6b66</code>、<code>bg-[#...]</code>（主题切换不跟随）；玻璃拟态、彩色渐变、发光、彩色阴影、内阴影、装饰性 blur。
+- ❌ 卡片套卡片、表格套卡片形成双边框；2012 式粗边框表格、斑马纹 + 全边框 + 居中数字。
+- ❌ 滚动入场、视差、自动轮播、无限脉冲、闪烁状态点；移动端保留桌面 hover 效果或 pointer 模拟。
 - ❌ hover 才显示关键信息；hover 触发的菜单无法键盘操作。
-- ❌ placeholder 当标签；错误只显示在页面顶部；错误自动消失。
-- ❌ 用红色表示“随机题目”这类非危险操作；一屏多个主按钮。
+- ❌ placeholder 当标签；错误只显示在页面顶部或自动消失。
+- ❌ 用红色表示“随机题目”这类非危险操作；一屏多个主按钮；禁用按钮没有语义。
 - ❌ 颜色作为唯一状态；绿/红配对不配文字或图标。
-- ❌ 禁用按钮没有语义（看起来能点但无反应）。
-- ❌ 对话框用于主导航；对话框没有标题/关闭按钮。
-- ❌ 过小的图标点击区（小于 24px）且没有扩展热区。
-- ❌ 中文全大写/加宽字距；正文 11px；长文本超过 72ch。
+- ❌ 对话框用于主导航，或没有标题/关闭按钮；<code>outline: none</code> 且不提供替代焦点样式。
+- ❌ 过小的点击区（小于 24px）；中文全大写/加宽字距；正文 11px；长文本超过 72ch。
 - ❌ 横向页面滚动；移动端表格把页面撑宽。
-- ❌ 在移动端保留桌面 hover 效果或 pointer 模拟。
-- ❌ 使用 <code>outline: none</code> 且不提供替代焦点样式。
 
 ## 13. 迁移与待页面级适配
 
 ### 13.1 已完成的底层能力
 
-- <code>app.css</code> 重写：三层 token、亮/暗主题、蓝色/经典主题只改强调色、基础排版、表单基础样式、兼容类、17 个组件类、暗色旧工具类兜底、统一动效与 reduced-motion。
-- <code>AppLayout</code> 重构：桌面侧栏（248/72 可折叠）、移动抽屉、顶栏面包屑/搜索/主题切换/信件/用户菜单、跳转链接、Toast、页脚、按 <code>page.url</code> 的页面过渡；props 与 slot 结构未变，<code>/logout</code> 仍为 POST。
-- <code>components/ui/</code>：Button、Card、PageHeader、Field、Input、Select、Textarea、Badge、DataTable、EmptyState、Alert、Dialog、Tabs、Dropdown、Pagination、Toast、Icon。
-- <code>Gravatar</code> 仅调整圆角与描边。
+<code>app.css</code> 重写（三层 token、亮/暗、blue/classic、基础排版与表单样式、兼容类、17 个组件类、统一动效与 reduced-motion）；<code>AppLayout</code> 重构（侧栏 248/72 可折叠、移动抽屉、顶栏面包屑/搜索/主题/信件/用户菜单、跳转链接、Toast、页脚、按 <code>page.url</code> 的页面过渡；props 与 slot 未变，<code>/logout</code> 仍为 POST）；<code>components/ui/</code> 17 个组件；<code>Gravatar</code> 仅调圆角与描边。
 
 ### 13.2 仍需页面级适配（按优先级）
 

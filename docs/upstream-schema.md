@@ -1,10 +1,6 @@
 # 原站数据库（docs/cojs.sql）与重构版 migrations 映射
 
-> 注：本文档写于“迁移脚本改为 Rust”之前；文中 `scripts/import_dump.py` 已删除，现由 `src/console/import.rs`（`cogs:import`）实现，行号仅作历史对照。
-
-证据基线：upstream docs/cojs.sql（341 行，17 张表，MySQL 5.x / MyISAM，utf8）；rewrite database/migrations/*.rs（7 个迁移文件）+ scripts/import_dump.py（数据迁移脚本，403 行）。迁移执行链按文件名顺序 0001_01_01_000000 → 000007。行号快照：本文件写于 git HEAD af5a71e + 当时未提交工作树，并行改动后按符号名检索。
-
----
+> 快照：写于“迁移脚本改为 Rust”之前；`scripts/import_dump.py`（403 行）已删除，导入现由 `src/console/import.rs`（`cogs:import`）实现，行号仅作历史对照。基线：upstream `docs/cojs.sql`（341 行 / 17 张表 / MySQL 5.x / MyISAM / utf8）；rewrite `database/migrations/*.rs`（7 个文件，执行链 0001_01_01_000000 → 000007），取 git HEAD af5a71e + 当时工作树，并行改动后按符号名检索。
 
 ## 0. 命名与类型约定（两侧差异总纲）
 
@@ -17,8 +13,6 @@
 | 富文本 | text（HTML 直出） | long_text | 一致 |
 | 引擎/事务 | MyISAM，无外键 | 仅建索引，无外键（migrations 只调 table.integer(...).index()） | 等价（都无级联） |
 | 字符集 | utf8（mail 为 utf8_bin，区分大小写） | 无（SQLite TEXT） | 排序规则在查询层注意 |
-
----
 
 ## 1. 表级映射总表
 
@@ -46,8 +40,6 @@
 | （无） | - | cache / jobs | 0001_01_01_000001 / 000002 | 新增（框架表，空实现） |
 
 统计：原站 17 张 → 映射 16 张（reply 丢弃）→ 重构侧 cogs 表 14 张 + 框架表（users/sessions/cache/jobs）4 张。
-
----
 
 ## 2. 逐表字段映射
 
@@ -261,8 +253,6 @@
 | version varchar(20) | 无 | 缺失 | 原站存 cfg.dir_root + (C)（header.php:21） |
 | 表数据 | 未导入 | 缺失 | import_dump.py 无 login 分支 → 登录历史丢失 |
 
----
-
 ## 3. 索引与唯一约束差异
 
 | 表 | 原站索引（cojs.sql） | 重构索引 | 差异 | 建议 |
@@ -283,8 +273,6 @@
 | settings | PK；UNIQUE name | PK；UNIQUE name | 一致 | - |
 | login/login_logs | PK | PK；user_id index | 一致 | - |
 | grader/graders | PK | PK | 一致 | - |
-
----
 
 ## 4. settings 键清单（原站 33 行种子 + 代码引用）
 
@@ -326,8 +314,6 @@
 | user_style | bootstrap | doreg.php:38、header.php:36 | 注册未写；默认 teal（handle_inertia_requests.rs:69-72） | 差异 |
 | gravatar_server | en.gravatar.com/avatar/ | gravatar.php:54 | 无（Cravatar 直链） | 有意不移植 |
 
----
-
 ## 5. privilege 权限码表（privilege.inc.php:3-27 ↔ support.rs:126-152）
 
 | 码 | 名称 | 原站是否定义 | 重构常量/使用 | 备注 |
@@ -353,17 +339,12 @@
 
 结论：码表完整搬运、判定逻辑已实现，但没有任何业务代码调用（rg 仅命中 support.rs 自身与 handle_inertia_requests.rs:58-60 的导航显隐）。这是 parity 文档 P0-1 的根因。
 
----
-
 ## 6. 数据迁移注意（scripts/import_dump.py）
 
 ### 6.1 已做的映射
 
-- 逐表覆盖顺序：privileges → settings → mails → pages → contest_scores → contest_rounds → contest_series → submissions → comments → problem_tags → problems → user_groups → categories → users（import_dump.py:160-175），先删后插。
-- 所有 created_at/updated_at 统一填导入时刻（stamp），不做历史还原（import_dump.py:157,241 等）。
-- 密码统一 bcrypt(cogs) + 原 md5 存 legacy_password（import_dump.py:156,230-231）；调试口令由 auth.rs:56 兜底。
-- 重复邮箱自动加后缀（import_dump.py:136-147）以满足 users.email 唯一约束。
-- uid==1 强制 is_admin=1（import_dump.py:232）。
+- 覆盖顺序（import_dump.py:160-175，先删后插）：privileges → settings → mails → pages → contest_scores → contest_rounds → contest_series → submissions → comments → problem_tags → problems → user_groups → categories → users。
+- 统一处理：`created_at/updated_at` 填导入时刻（import_dump.py:157,241）；`password=bcrypt(cogs)`、原 md5 存 `legacy_password`（156,230-231）；重复邮箱加后缀（136-147）；`uid==1` 强制 `is_admin`（232）。
 
 ### 6.2 已知数据丢失（必须写进迁移验收）
 
@@ -381,22 +362,9 @@
 
 ### 6.3 源码路径修复（P0-10 的具体做法）
 
-现状：submissions.source_path 被写成裸文件名（如 aplusb.cpp.1358000000），而 submissions::show 用 fs::read_to_string(path) 直接读（submissions.rs:70-74）→ 相对路径不存在，代码页空白且不报错。
-
-修复建议（任选其一）：
-1. 迁移期重写：把 source_path 规范化成 storage/app/private/source/{id}.{ext}（ext 由 language 推得，见 models/submission.rs:52-60），并批量把 dir_source/{uid}/{srcname} 拷成新路径。
-2. 读取期回退：show 首读失败时按 storage/app/private/source/{sid}.{ext} 再试，仍失败则显示「源码缺失」。
-
----
+现状：`source_path` 被写成裸文件名（如 `aplusb.cpp.1358000000`），`submissions::show` 直接 `fs::read_to_string`（submissions.rs:70-74）→ 相对路径不存在，代码页空白且不报错。修复二选一：① 迁移期把 `source_path` 规范为 `storage/app/private/source/{id}.{ext}`（ext 由 language 推得，models/submission.rs:52-60）并批量拷贝 `dir_source/{uid}/{srcname}`；② 读取期回退到 `storage/app/private/source/{sid}.{ext}`，仍失败则显示「源码缺失」。
 
 ## 7. 缺失清单（可直接转 issue）
-
-### 7.1 缺失的表
-
-| 表 | 影响 | 优先级 |
-| --- | --- | --- |
-| reply | 无（死表） | - |
-| 无独立的比赛提交表 | 比赛无法区分「同题多次提交」，也不能存档比赛源码 | P1 |
 
 ### 7.2 缺失的字段
 
@@ -411,53 +379,10 @@
 | contest_rounds | group 无判定（字段存在） | cojs.sql:108 | 比赛分组可见性失效 | P1 |
 | submissions | 无 srcname 原值保留 | cojs.sql:347 | 迁移后无法回溯原文件 | P2 |
 
-### 7.3 缺失的索引/约束
-
-| 表 | 建议 | 理由 | 优先级 |
-| --- | --- | --- | --- |
-| submissions | INDEX(user_id, problem_id, accepted) | 是否通过图标 / 首 AC 判定（grade_submission.rs:52-61） | P1 |
-| contest_scores | UNIQUE(round_id, user_id, problem_id) | 并发 upsert 去重（submissions.rs:194-208） | P1 |
-| problem_tags | UNIQUE(problem_id, category_id) | 防重复打标 | P2 |
-| comments | INDEX(page_id) | 页面详情查评论（pages.rs:40-45） | P2 |
-| mails | INDEX(to_id, read) | 每请求未读数（handle_inertia_requests.rs:12-20） | P2 |
-| contest_rounds | INDEX(start_time, end_time) | 首页/列表时间过滤 | P2 |
-| privileges | UNIQUE(user_id, privilege) | 防重复赋权 | P2 |
-
----
-
 ## 8. 校验方法（迁移后自检）
 
 1. 行数比对（原库 vs 新库）：userinfo/users、problem/problems、submit/submissions、tag/problem_tags、compscore/contest_scores、page/pages、mail/mails、comments、category/categories、groups/user_groups、privilege/privileges、settings。
-2. 关键守恒量：
-   - submissions 中 problem_id 不存在于 problems 的行数应为 0；
-   - users 中 email 不含 @ 的行数应为 0（检查后缀造邮箱是否合理）；
-   - MAX(problems.id) 等于原库 max(pid)（保号）；
-   - COUNT(DISTINCT username) 等于 COUNT(*)。
-3. 抽检：任取 10 个老 sid，比对 score/accepted/runtime/memory/submitted_at；再确认 source_path 指向的文件存在。
-4. 权限：导出 privileges 联表 users，与 user/privilege.php 列表对照。
-5. 回归：跑 tests/cogs_features.rs:6（语言 ID 断言）确认 0/1/2/3 未错位。
-
----
-
-## 9. 附：表清单速览
-
-| 原站 | 重构 | 标记 |
-| --- | --- | --- |
-| category | categories | 已映射 |
-| comments | comments | 已映射 |
-| compbase | contest_series | 已映射 |
-| compscore | contest_scores | 已映射 |
-| comptime | contest_rounds | 已映射 |
-| grader | graders | 已映射（数据未导入） |
-| groups | user_groups | 已映射 |
-| login | login_logs | 已映射（数据未导入） |
-| mail | mails | 已映射 |
-| page | pages | 已映射 |
-| privilege | privileges | 已映射 |
-| problem | problems | 已映射 |
-| reply | （无） | 不迁移 |
-| settings | settings | 已映射 |
-| submit | submissions | 已映射 |
-| tag | problem_tags | 已映射 |
-| userinfo | users | 已映射 |
-
+2. 守恒量：`submissions.problem_id` 不在 `problems` 的行数为 0；`users.email` 不含 `@` 的行数为 0；`MAX(problems.id)` = 原库 `max(pid)`；`COUNT(DISTINCT username)` = `COUNT(*)`。
+3. 抽检 10 个老 sid：比对 score/accepted/runtime/memory/submitted_at，并确认 `source_path` 文件存在。
+4. 权限：导出 `privileges` 联表 `users`，与 user/privilege.php 列表对照。
+5. 回归：`tests/cogs_features.rs:6`（语言 ID 断言）确认 0/1/2/3 未错位。
