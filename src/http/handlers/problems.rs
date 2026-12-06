@@ -50,38 +50,27 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<ProblemFilters>) -> l
         query = query.filter(Problem::difficulty.eq(diff));
     }
 
-    let desc = filters.order.as_deref() == Some("desc");
-    query = match filters.rank.as_deref() {
-        Some("name") if desc => query.order_by(Problem::name.desc()),
-        Some("name") => query.order_by(Problem::name.asc()),
-        Some("filename") if desc => query.order_by(Problem::filename.desc()),
-        Some("filename") => query.order_by(Problem::filename.asc()),
-        Some("timelimit") if desc => query.order_by(Problem::time_limit.desc()),
-        Some("timelimit") => query.order_by(Problem::time_limit.asc()),
-        Some("difficulty") if desc => query.order_by(Problem::difficulty.desc()),
-        Some("difficulty") => query.order_by(Problem::difficulty.asc()),
-        Some("acceptcnt") if desc => query.order_by(Problem::accept_count.desc()),
-        Some("acceptcnt") => query.order_by(Problem::accept_count.asc()),
-        Some("submitcnt") if desc => query.order_by(Problem::submit_count.desc()),
-        Some("submitcnt") => query.order_by(Problem::submit_count.asc()),
-        Some("plugin") if desc => query.order_by(Problem::plugin.desc()),
-        Some("plugin") => query.order_by(Problem::plugin.asc()),
-        Some("pid") if desc => query.order_by(Problem::id.desc()),
-        Some("pid") => query.order_by(Problem::id.asc()),
-        _ if desc => query.order_by(Problem::id.desc()),
-        _ => query.order_by(Problem::id.asc()),
+    let column = match filters.rank.as_deref() {
+        Some("name") => "name",
+        Some("filename") => "filename",
+        Some("timelimit") => "time_limit",
+        Some("difficulty") => "difficulty",
+        Some("acceptcnt") => "accept_count",
+        Some("submitcnt") => "submit_count",
+        Some("plugin") => "plugin",
+        _ => "id",
+    };
+    query = if filters.order.as_deref() == Some("desc") {
+        query.order_by(laravel::db::col(column).desc())
+    } else {
+        query.order_by(laravel::db::col(column).asc())
     };
 
     let problems = query.paginate(support::page_size(&settings)).await?;
     let categories = Category::query().order_by(Category::id.asc()).get().await?;
     let can_create = user.is_some();
-    let can_edit = match &user {
-        Some(current) => {
-            support::can(current, support::PRI_EDIT_PROBLEM).await?
-                || support::can(current, support::PRI_VIEW_PROBLEM).await?
-        }
-        None => false,
-    };
+    let can_edit = support::can_opt(user.as_ref(), support::PRI_EDIT_PROBLEM).await?
+        || support::can_opt(user.as_ref(), support::PRI_VIEW_PROBLEM).await?;
 
     Ok(inertia::render(
         "problems/Index",
@@ -199,8 +188,8 @@ pub async fn create(Authenticated(_user): Authenticated<User>) -> laravel::Resul
 }
 
 pub async fn edit(Authenticated(user): Authenticated<User>, problem: Problem) -> laravel::Result<Page> {
-    if user.id != problem.author_id && !support::can(&user, support::PRI_EDIT_PROBLEM).await? {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_EDIT_PROBLEM).await?;
     }
     let categories = Category::query().order_by(Category::name.asc()).get().await?;
     let selected = ProblemTag::query()
@@ -286,8 +275,8 @@ pub async fn update(
     mut problem: Problem,
     Valid(form): Valid<ProblemForm>,
 ) -> laravel::Result<Redirect> {
-    if user.id != problem.author_id && !support::can(&user, support::PRI_EDIT_PROBLEM).await? {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_EDIT_PROBLEM).await?;
     }
     if Problem::query()
         .filter(Problem::filename.eq(&form.filename) & Problem::id.ne(problem.id))
@@ -324,11 +313,8 @@ pub async fn update(
 }
 
 pub async fn toggle(Authenticated(user): Authenticated<User>, mut problem: Problem) -> laravel::Result<Redirect> {
-    if !(support::can(&user, support::PRI_EDIT_PROBLEM).await?
-        && support::can(&user, support::PRI_VIEW_PROBLEM).await?)
-    {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PROBLEM).await?;
+    support::require(&user, support::PRI_VIEW_PROBLEM).await?;
     laravel::model::update!(problem {
         submittable: !problem.submittable
     })
@@ -397,8 +383,8 @@ pub async fn comment(
 }
 
 pub async fn testdata(Authenticated(user): Authenticated<User>, problem: Problem) -> laravel::Result<Page> {
-    if !(user.id == problem.author_id || support::can(&user, support::PRI_VIEW_DATA).await?) {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_VIEW_DATA).await?;
     }
     let dir = format!("storage/app/problems/{}", problem.filename);
     let mut files = Vec::new();
@@ -428,8 +414,8 @@ pub async fn upload_testdata(
     problem: Problem,
     Valid(form): Valid<TestdataUpload>,
 ) -> laravel::Result<Redirect> {
-    if !(user.id == problem.author_id || support::can(&user, support::PRI_VIEW_DATA).await?) {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_VIEW_DATA).await?;
     }
     let Some(name) = support::safe_testdata_name(form.file.client_name()) else {
         laravel::validation::invalid!(file => "只允许 .in / .out / .ans 文件名。");
@@ -453,8 +439,8 @@ pub async fn destroy_testdata(
     problem: Problem,
     Valid(form): Valid<DeleteTestdata>,
 ) -> laravel::Result<Redirect> {
-    if !(user.id == problem.author_id || support::can(&user, support::PRI_VIEW_DATA).await?) {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_VIEW_DATA).await?;
     }
     if let Some(name) = support::safe_testdata_name(&form.name) {
         let _ = fs::remove_file(format!("storage/app/problems/{}/{}", problem.filename, name)).await;
@@ -467,8 +453,8 @@ pub async fn download_testdata(
     problem: Problem,
     Query(query): Query<DeleteTestdataQuery>,
 ) -> laravel::Result<File> {
-    if user.id != problem.author_id && !support::can(&user, support::PRI_VIEW_DATA).await? {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_VIEW_DATA).await?;
     }
     let Some(name) = support::safe_testdata_name(&query.name) else {
         laravel::abort!(404);
@@ -488,8 +474,8 @@ pub async fn export_xml(
     Authenticated(user): Authenticated<User>,
     problem: Problem,
 ) -> laravel::Result<laravel::http::Download> {
-    if user.id != problem.author_id && !support::can(&user, support::PRI_EDIT_PROBLEM).await? {
-        laravel::abort!(403);
+    if user.id != problem.author_id {
+        support::require(&user, support::PRI_EDIT_PROBLEM).await?;
     }
     let xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<cogs>\n  <problem>\n    <name><![CDATA[{}]]></name>\n    <filename>{}</filename>\n    <timelimit>{}</timelimit>\n    <memorylimit>{}</memorylimit>\n    <difficulty>{}</difficulty>\n    <plugin>{}</plugin>\n    <readforce>{}</readforce>\n    <detail><![CDATA[{}]]></detail>\n  </problem>\n</cogs>\n",
@@ -506,9 +492,7 @@ pub async fn export_xml(
 }
 
 pub async fn import_form(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_PROBLEM).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PROBLEM).await?;
     Ok(inertia::render("problems/Import", props! {}))
 }
 
@@ -523,9 +507,7 @@ pub async fn import_xml(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<ImportXml>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_PROBLEM).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PROBLEM).await?;
     let mut xml = form.xml.unwrap_or_default();
     if xml.trim().is_empty()
         && let Some(file) = form.file
@@ -556,6 +538,13 @@ pub async fn import_xml(
         let plugin = support::xml_tag(&item, "plugin")
             .and_then(|v| v.parse::<i32>().ok())
             .unwrap_or(1);
+        if Problem::query()
+            .filter(Problem::filename.eq(&filename) | Problem::name.eq(&name))
+            .exists()
+            .await?
+        {
+            laravel::validation::invalid!(xml => "导入的题目与现有题目的标题或文件名重复。");
+        }
         let created = laravel::model::create!(Problem {
             name: name.as_str(),
             filename: filename.as_str(),

@@ -9,6 +9,7 @@ import Icon from '../../components/ui/Icon.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
+import { formatTime } from '../../lib/text';
 
 type PageRow = { id: number; title: string; posted_at: number; edited_at: number };
 type Column = { key: string; label: string; align?: 'left' | 'center' | 'right'; width?: string; sortable?: boolean };
@@ -38,16 +39,10 @@ const columns = computed<Column[]>(() => {
     return base;
 });
 
-function when(ts: number) {
-    if (!ts) return '—';
-    return new Date(ts * 1000).toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-}
+const when = (ts: number) =>
+    ts
+        ? formatTime(ts, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '—';
 
 function search() {
     const params: Record<string, string> = {};
@@ -73,7 +68,12 @@ function search() {
             </template>
         </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3" role="search" aria-label="筛选页面" @submit.prevent="search()">
+        <form
+            class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3"
+            role="search"
+            aria-label="筛选页面"
+            @submit.prevent="search()"
+        >
             <Field label="关键词" class="min-w-0 w-full sm:w-72">
                 <Input v-model="keyword" name="key" type="search" placeholder="搜索标题或正文" />
             </Field>

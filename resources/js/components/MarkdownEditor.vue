@@ -4,13 +4,7 @@ import MarkdownView from './MarkdownView.vue';
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
-type ToolbarAction = {
-    key: string;
-    label: string;
-    labelClass?: string;
-    title: string;
-    run: () => void;
-};
+type ToolbarAction = { label: string; labelClass?: string; title: string; run: () => void };
 
 const props = withDefaults(
     defineProps<{
@@ -68,27 +62,29 @@ function onInput(event: Event) {
     emit('update:modelValue', text.value);
 }
 
-function wrapSelection(prefix: string, suffix: string, placeholder: string) {
+/** 当前选区；编辑器还没挂载时返回 null，调用方直接放弃这次操作。 */
+function selection() {
     const el = textarea.value;
-    if (!el) return;
+    if (!el) return null;
+    return { value: text.value, start: el.selectionStart, end: el.selectionEnd };
+}
 
-    const value = text.value;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
+function wrapSelection(prefix: string, suffix: string, placeholder: string) {
+    const sel = selection();
+    if (!sel) return;
+
+    const { value, start, end } = sel;
     const inner = value.slice(start, end) || placeholder;
-    const next = value.slice(0, start) + prefix + inner + suffix + value.slice(end);
     const innerStart = start + prefix.length;
 
-    commit(next, innerStart, innerStart + inner.length);
+    commit(value.slice(0, start) + prefix + inner + suffix + value.slice(end), innerStart, innerStart + inner.length);
 }
 
 function toggleLinePrefix(prefix: string) {
-    const el = textarea.value;
-    if (!el) return;
+    const sel = selection();
+    if (!sel) return;
 
-    const value = text.value;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
+    const { value, start, end } = sel;
     const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
     let lineEnd = value.indexOf('\n', end);
     if (lineEnd === -1) lineEnd = value.length;
@@ -109,53 +105,40 @@ function toggleLinePrefix(prefix: string) {
     const next = value.slice(0, lineStart) + nextBlock + value.slice(lineEnd);
     const delta = nextBlock.length - block.length;
 
-    commit(
-        next,
-        Math.max(lineStart, start + (allPrefixed ? -prefix.length : prefix.length)),
-        Math.max(0, end + delta),
-    );
+    commit(next, Math.max(lineStart, start + (allPrefixed ? -prefix.length : prefix.length)), Math.max(0, end + delta));
 }
 
 function insertCodeBlock() {
-    const el = textarea.value;
-    if (!el) return;
+    const sel = selection();
+    if (!sel) return;
 
-    const value = text.value;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
+    const { value, start, end } = sel;
     const selected = value.slice(start, end);
     const fence = '```';
     const leading = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
     const trailing = end < value.length && value[end] !== '\n' ? '\n' : '';
-    const block = leading + fence + '\n' + selected + '\n' + fence + trailing;
-    const next = value.slice(0, start) + block + value.slice(end);
+    const next = value.slice(0, start) + leading + fence + '\n' + selected + '\n' + fence + trailing + value.slice(end);
 
     commit(next, start + leading.length + fence.length + 1 + selected.length);
 }
 
 function insertLink() {
-    const el = textarea.value;
-    if (!el) return;
+    const sel = selection();
+    if (!sel) return;
 
-    const value = text.value;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
+    const { value, start, end } = sel;
     const label = value.slice(start, end) || '链接文字';
-    const insert = '[' + label + '](url)';
-    const next = value.slice(0, start) + insert + value.slice(end);
+    const next = value.slice(0, start) + '[' + label + '](url)' + value.slice(end);
     const urlStart = start + label.length + 3;
 
     commit(next, urlStart, urlStart + 3);
 }
 
 function insertIndent() {
-    const el = textarea.value;
-    if (!el) return;
+    const sel = selection();
+    if (!sel) return;
 
-    const value = text.value;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-
+    const { value, start, end } = sel;
     if (start === end) {
         commit(value.slice(0, start) + '    ' + value.slice(end), start + 4);
         return;
@@ -176,20 +159,23 @@ function insertIndent() {
 }
 
 function outdent() {
-    const el = textarea.value;
-    if (!el) return;
+    const sel = selection();
+    if (!sel) return;
 
-    const value = text.value;
-    const start = el.selectionStart;
+    const { value, start } = sel;
     const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
     const spaces = /^ {1,4}/.exec(value.slice(lineStart));
     if (!spaces) return;
 
     const count = spaces[0].length;
-    const next = value.slice(0, lineStart) + value.slice(lineStart + count);
-
-    commit(next, Math.max(lineStart, start - count));
+    commit(value.slice(0, lineStart) + value.slice(lineStart + count), Math.max(lineStart, start - count));
 }
+
+const shortcuts: Record<string, () => void> = {
+    b: () => wrapSelection('**', '**', '粗体'),
+    i: () => wrapSelection('*', '*', '斜体'),
+    k: insertLink,
+};
 
 function onKeydown(event: KeyboardEvent) {
     if (event.isComposing) return;
@@ -197,23 +183,10 @@ function onKeydown(event: KeyboardEvent) {
     const mod = event.ctrlKey || event.metaKey;
 
     if (mod && !event.altKey && !event.shiftKey) {
-        const key = event.key.toLowerCase();
-
-        if (key === 'b') {
+        const run = shortcuts[event.key.toLowerCase()];
+        if (run) {
             event.preventDefault();
-            wrapSelection('**', '**', '粗体');
-            return;
-        }
-
-        if (key === 'i') {
-            event.preventDefault();
-            wrapSelection('*', '*', '斜体');
-            return;
-        }
-
-        if (key === 'k') {
-            event.preventDefault();
-            insertLink();
+            run();
             return;
         }
     }
@@ -226,74 +199,16 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 const actions: ToolbarAction[] = [
-    {
-        key: 'bold',
-        label: 'B',
-        labelClass: 'font-bold',
-        title: '加粗（Ctrl/⌘+B）',
-        run: () => wrapSelection('**', '**', '粗体'),
-    },
-    {
-        key: 'italic',
-        label: 'I',
-        labelClass: 'italic',
-        title: '斜体（Ctrl/⌘+I）',
-        run: () => wrapSelection('*', '*', '斜体'),
-    },
-    {
-        key: 'inline-code',
-        label: '<>',
-        labelClass: 'font-mono',
-        title: '行内代码',
-        run: () => wrapSelection('`', '`', '代码'),
-    },
-    {
-        key: 'code-block',
-        label: '{ }',
-        labelClass: 'font-mono',
-        title: '代码块',
-        run: insertCodeBlock,
-    },
-    {
-        key: 'heading',
-        label: 'H2',
-        labelClass: 'text-[11px]',
-        title: '标题',
-        run: () => toggleLinePrefix('## '),
-    },
-    {
-        key: 'bullet-list',
-        label: '•',
-        title: '无序列表',
-        run: () => toggleLinePrefix('- '),
-    },
-    {
-        key: 'ordered-list',
-        label: '1.',
-        labelClass: 'text-[11px]',
-        title: '有序列表',
-        run: () => toggleLinePrefix('1. '),
-    },
-    {
-        key: 'quote',
-        label: '>',
-        labelClass: 'font-mono',
-        title: '引用',
-        run: () => toggleLinePrefix('> '),
-    },
-    {
-        key: 'link',
-        label: '链接',
-        labelClass: 'text-[11px]',
-        title: '插入链接（Ctrl/⌘+K）',
-        run: insertLink,
-    },
-    {
-        key: 'formula',
-        label: 'Σ',
-        title: '插入公式（$…$）',
-        run: () => wrapSelection('$', '$', 'E=mc^2'),
-    },
+    { label: 'B', labelClass: 'font-bold', title: '加粗（Ctrl/⌘+B）', run: () => wrapSelection('**', '**', '粗体') },
+    { label: 'I', labelClass: 'italic', title: '斜体（Ctrl/⌘+I）', run: () => wrapSelection('*', '*', '斜体') },
+    { label: '<>', labelClass: 'font-mono', title: '行内代码', run: () => wrapSelection('`', '`', '代码') },
+    { label: '{ }', labelClass: 'font-mono', title: '代码块', run: insertCodeBlock },
+    { label: 'H2', labelClass: 'text-[11px]', title: '标题', run: () => toggleLinePrefix('## ') },
+    { label: '•', title: '无序列表', run: () => toggleLinePrefix('- ') },
+    { label: '1.', labelClass: 'text-[11px]', title: '有序列表', run: () => toggleLinePrefix('1. ') },
+    { label: '>', labelClass: 'font-mono', title: '引用', run: () => toggleLinePrefix('> ') },
+    { label: '链接', labelClass: 'text-[11px]', title: '插入链接（Ctrl/⌘+K）', run: insertLink },
+    { label: 'Σ', title: '插入公式（$…$）', run: () => wrapSelection('$', '$', 'E=mc^2') },
 ];
 </script>
 
@@ -303,7 +218,7 @@ const actions: ToolbarAction[] = [
             <div class="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Markdown 工具栏">
                 <button
                     v-for="action in actions"
-                    :key="action.key"
+                    :key="action.label"
                     type="button"
                     class="inline-flex h-7 min-w-7 items-center justify-center rounded-cogs-sm px-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-surface-3 hover:text-ink"
                     :aria-label="action.title"

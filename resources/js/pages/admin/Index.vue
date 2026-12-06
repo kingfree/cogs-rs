@@ -166,7 +166,9 @@ const groups: AdminGroup[] = [
                 </ul>
                 <div class="space-y-2 border-t border-line px-4 py-3">
                     <Form action="/admin/rank/recalculate" method="post" v-slot="{ processing }">
-                        <Button type="submit" variant="secondary" size="sm" :loading="processing">重算全部用户等级</Button>
+                        <Button type="submit" variant="secondary" size="sm" :loading="processing"
+                            >重算全部用户等级</Button
+                        >
                     </Form>
                     <p class="text-xs text-faint">
                         按原站积分公式遍历全部用户，更新通过数、提交数与等级；操作可能是长任务，完成后会提示结果。

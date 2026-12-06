@@ -1,15 +1,7 @@
 <script setup lang="ts" generic="T extends Record<string, unknown>">
 import Icon from './Icon.vue';
 import EmptyState from './EmptyState.vue';
-
-type Column = {
-    key: string;
-    label: string;
-    align?: 'left' | 'center' | 'right';
-    width?: string;
-    sortable?: boolean;
-    class?: string;
-};
+import type { Column } from './table';
 
 const props = withDefaults(
     defineProps<{

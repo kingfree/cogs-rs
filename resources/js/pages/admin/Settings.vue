@@ -11,6 +11,7 @@ import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Textarea from '../../components/ui/Textarea.vue';
+import { filterRows } from '../../lib/text';
 
 type SettingRow = { id: number; name: string; value?: string | null };
 
@@ -18,11 +19,7 @@ const props = defineProps<{ settings: SettingRow[] }>();
 
 const keyword = ref('');
 
-const filtered = computed(() => {
-    const query = keyword.value.trim().toLowerCase();
-    if (!query) return props.settings;
-    return props.settings.filter((setting) => setting.name.toLowerCase().includes(query));
-});
+const filtered = computed(() => filterRows(props.settings, keyword.value, (row) => [row.name]));
 </script>
 
 <template>

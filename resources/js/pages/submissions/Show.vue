@@ -7,9 +7,12 @@ import Alert from '../../components/ui/Alert.vue';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Card from '../../components/ui/Card.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import Icon from '../../components/ui/Icon.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
-import { isAccepted, letterMeta, resultLetters, resultSummary } from '../../lib/result';
+import ResultLetters from '../../components/ui/ResultLetters.vue';
+import { isAccepted, letterGroups, protocolLetters, resultSummary } from '../../lib/result';
+import { userLabel } from '../../lib/text';
 
 type Submission = {
     id: number;
@@ -43,31 +46,6 @@ const highlightLang = computed(
         ] ?? 'plaintext',
 );
 
-type LetterGroup = { letter: string; count: number };
-
-/** The protocol letter block may wrap every 20 points, so read consecutive letter-only lines. */
-function protocolLetters(value?: string | null): string[] {
-    const letters: string[] = [];
-    for (const line of (value ?? '').split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-            if (letters.length) break;
-            continue;
-        }
-        if (!/^[AWTMERCDNP]+$/i.test(trimmed)) break;
-        letters.push(...resultLetters(trimmed));
-    }
-    return letters;
-}
-
-function letterGroups(value?: string | null): LetterGroup[] {
-    const counts = new Map<string, number>();
-    for (const letter of protocolLetters(value)) {
-        counts.set(letter, (counts.get(letter) ?? 0) + 1);
-    }
-    return Array.from(counts, ([letter, count]) => ({ letter, count }));
-}
-
 const letters = computed(() => protocolLetters(props.submission.result));
 const groups = computed(() => letterGroups(props.submission.result));
 const detail = computed(() => {
@@ -97,10 +75,6 @@ const statusLabel = computed(() => {
     if (accepted.value) return '通过';
     return hasResult.value ? summaryText.value : '评测中';
 });
-
-function userLabel(user?: { name: string; username: string } | null) {
-    return user?.name || user?.username || '已注销用户';
-}
 
 function when(ts?: number | null) {
     if (!ts) return '—';
@@ -151,27 +125,18 @@ function when(ts?: number | null) {
                         <Badge v-else-if="hasResult" variant="neutral">{{ summaryText }}</Badge>
                     </template>
                     <template v-if="hasResult">
-                        <div v-if="groups.length" class="flex flex-wrap items-center gap-1.5">
-                            <Badge
-                                v-for="group in groups"
-                                :key="group.letter"
-                                :variant="letterMeta(group.letter).tone"
-                                :title="letterMeta(group.letter).title"
-                            >
-                                {{ letterMeta(group.letter).label }}{{ group.count > 1 ? ` ×${group.count}` : '' }}
-                            </Badge>
-                        </div>
+                        <ResultLetters v-if="groups.length" :result="submission.result" class="gap-1.5" />
                         <p class="mt-2 text-sm" :class="accepted ? 'text-success' : 'text-muted'">
                             {{ summaryText }}
                         </p>
                         <pre
                             v-if="groups.length && detail"
                             class="mt-3 overflow-x-auto whitespace-pre-wrap break-words rounded-cogs border border-line bg-surface-2 p-4 font-mono text-xs leading-relaxed"
-                        >{{ detail }}</pre>
+                            >{{ detail }}</pre>
                         <pre
                             v-else-if="!groups.length"
                             class="mt-3 overflow-x-auto whitespace-pre-wrap break-words rounded-cogs border border-line bg-surface-2 p-4 font-mono text-xs leading-relaxed"
-                        >{{ submission.result }}</pre>
+                            >{{ submission.result }}</pre>
                     </template>
                     <p v-else class="text-sm text-muted">评测尚未产生结果，稍后刷新本页查看。</p>
                 </Card>
@@ -196,53 +161,62 @@ function when(ts?: number | null) {
             <aside class="space-y-4">
                 <Card title="提交信息">
                     <dl class="space-y-2.5 text-sm">
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">题目</dt>
-                            <dd class="min-w-0 text-right">
-                                <Link
-                                    v-if="submission.problem"
-                                    :href="`/problems/${submission.problem.id}`"
-                                    class="text-accent hover:underline"
-                                >
-                                    {{ submission.problem.name }}
-                                </Link>
-                                <span v-else class="text-faint">—</span>
-                            </dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">用户</dt>
-                            <dd class="min-w-0 truncate text-right">
-                                <Link
-                                    v-if="submission.user && canViewUser"
-                                    :href="`/users/${submission.user.id}`"
-                                    class="text-accent hover:underline"
-                                >
-                                    {{ userLabel(submission.user) }}
-                                </Link>
-                                <span v-else-if="submission.user">{{ userLabel(submission.user) }}</span>
-                                <span v-else class="text-faint">—</span>
-                            </dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">语言</dt>
-                            <dd class="text-right">{{ languageName }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">得分</dt>
-                            <dd class="tnum text-right" :class="accepted ? 'text-success' : ''">{{ submission.score }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">用时</dt>
-                            <dd class="tnum text-right">{{ (submission.runtime / 1000).toFixed(3) }} s</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">内存</dt>
-                            <dd class="tnum text-right">{{ (submission.memory / 1024).toFixed(2) }} MB</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="shrink-0 text-muted">提交时间</dt>
-                            <dd class="tnum text-right">{{ when(submission.submitted_at) }}</dd>
-                        </div>
+                        <DescRow
+                            label="题目"
+                            align="start"
+                            dt-class="shrink-0 text-muted"
+                            dd-class="min-w-0 text-right"
+                        >
+                            <Link
+                                v-if="submission.problem"
+                                :href="`/problems/${submission.problem.id}`"
+                                class="text-accent hover:underline"
+                            >
+                                {{ submission.problem.name }}
+                            </Link>
+                            <span v-else class="text-faint">—</span>
+                        </DescRow>
+                        <DescRow
+                            label="用户"
+                            align="start"
+                            dt-class="shrink-0 text-muted"
+                            dd-class="min-w-0 truncate text-right"
+                        >
+                            <Link
+                                v-if="submission.user && canViewUser"
+                                :href="`/users/${submission.user.id}`"
+                                class="text-accent hover:underline"
+                            >
+                                {{ userLabel(submission.user) }}
+                            </Link>
+                            <span v-else-if="submission.user">{{ userLabel(submission.user) }}</span>
+                            <span v-else class="text-faint">—</span>
+                        </DescRow>
+                        <DescRow label="语言" align="start" dt-class="shrink-0 text-muted" dd-class="text-right">{{
+                            languageName
+                        }}</DescRow>
+                        <DescRow
+                            label="得分"
+                            align="start"
+                            dt-class="shrink-0 text-muted"
+                            :dd-class="accepted ? 'tnum text-right text-success' : 'tnum text-right'"
+                        >
+                            {{ submission.score }}
+                        </DescRow>
+                        <DescRow label="用时" align="start" dt-class="shrink-0 text-muted" dd-class="tnum text-right">
+                            {{ (submission.runtime / 1000).toFixed(3) }} s
+                        </DescRow>
+                        <DescRow label="内存" align="start" dt-class="shrink-0 text-muted" dd-class="tnum text-right">
+                            {{ (submission.memory / 1024).toFixed(2) }} MB
+                        </DescRow>
+                        <DescRow
+                            label="提交时间"
+                            align="start"
+                            dt-class="shrink-0 text-muted"
+                            dd-class="tnum text-right"
+                        >
+                            {{ when(submission.submitted_at) }}
+                        </DescRow>
                     </dl>
                 </Card>
 

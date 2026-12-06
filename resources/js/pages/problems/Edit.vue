@@ -58,9 +58,7 @@ const pluginOptions = [
 ];
 
 function toggle(id: number) {
-    checked.value = checked.value.includes(id)
-        ? checked.value.filter((value) => value !== id)
-        : [...checked.value, id];
+    checked.value = checked.value.includes(id) ? checked.value.filter((value) => value !== id) : [...checked.value, id];
 }
 </script>
 
@@ -90,7 +88,12 @@ function toggle(id: number) {
                     <Field label="题目标题" :error="errors.name" required>
                         <Input v-model="name" name="name" maxlength="120" required />
                     </Field>
-                    <Field label="文件名" :error="errors.filename" hint="全站唯一，测试数据目录使用该名称（.in / .out）。" required>
+                    <Field
+                        label="文件名"
+                        :error="errors.filename"
+                        hint="全站唯一，测试数据目录使用该名称（.in / .out）。"
+                        required
+                    >
                         <Input v-model="filename" name="filename" maxlength="64" required />
                     </Field>
                     <Alert v-if="!problem" variant="info">
@@ -120,7 +123,11 @@ function toggle(id: number) {
                     <Field label="评测插件" :error="errors.plugin">
                         <Select v-model="plugin" name="plugin" :options="pluginOptions" />
                     </Field>
-                    <Field label="阅读权限" :error="errors.read_force" hint="用户 read_force 不低于该值才可阅读，0 表示公开。">
+                    <Field
+                        label="阅读权限"
+                        :error="errors.read_force"
+                        hint="用户 read_force 不低于该值才可阅读，0 表示公开。"
+                    >
                         <Input v-model="readForce" name="read_force" type="number" min="0" />
                     </Field>
                     <Field label="开放分组 ID" :error="errors.group_id" hint="0 表示不限制；仅对应分组成员可访问。">
@@ -131,7 +138,13 @@ function toggle(id: number) {
                     </Field>
                     <div class="space-y-2 self-end">
                         <label for="submittable" class="flex items-center gap-2 text-sm">
-                            <input id="submittable" v-model="submittable" type="checkbox" name="submittable" value="1" />
+                            <input
+                                id="submittable"
+                                v-model="submittable"
+                                type="checkbox"
+                                name="submittable"
+                                value="1"
+                            />
                             开放提交
                         </label>
                         <p class="field-hint">仅管理员可修改；未开放的题目仍可编辑与审核。</p>
@@ -142,7 +155,9 @@ function toggle(id: number) {
             <Card title="分类" description="分类用于题库筛选，可多选。">
                 <fieldset class="min-w-0">
                     <legend class="sr-only">题目分类</legend>
-                    <div class="flex max-h-52 flex-wrap gap-2 overflow-y-auto rounded-cogs border border-line bg-surface-2/50 p-3">
+                    <div
+                        class="flex max-h-52 flex-wrap gap-2 overflow-y-auto rounded-cogs border border-line bg-surface-2/50 p-3"
+                    >
                         <label
                             v-for="category in categories"
                             :key="category.id"

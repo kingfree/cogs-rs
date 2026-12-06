@@ -126,8 +126,17 @@ struct MappedRow {
     columns: Vec<(&'static str, Datum)>,
 }
 
+/// Build a mapped row for one dump table; every row carries the import timestamp.
+macro_rules! row {
+    ($table:literal, $stamp:expr, $($column:literal => $value:expr),* $(,)?) => {
+        Some(MappedRow::new($table, vec![$(($column, $value)),*], $stamp))
+    };
+}
+
 impl MappedRow {
-    fn new(table: &'static str, columns: Vec<(&'static str, Datum)>) -> Self {
+    fn new(table: &'static str, mut columns: Vec<(&'static str, Datum)>, stamp: Timestamp) -> Self {
+        columns.push(("created_at", Datum::Timestamp(stamp)));
+        columns.push(("updated_at", Datum::Timestamp(stamp)));
         Self { table, columns }
     }
 
@@ -196,31 +205,28 @@ fn map_row(table: &str, record: &Record<'_>, context: &mut ImportContext) -> Opt
                 .unwrap_or_else(|| username.clone());
             let email = unique_email(&username, uid, record.text("email"), &mut context.used_emails);
 
-            Some(MappedRow::new(
-                "users",
-                vec![
-                    ("id", Datum::Integer(uid)),
-                    ("username", Datum::Text(username)),
-                    ("name", Datum::Text(name)),
-                    ("email", Datum::Text(email)),
-                    ("real_name", Datum::OptionalText(record.text("realname"))),
-                    ("memo", Datum::OptionalText(record.text("memo"))),
-                    ("password", Datum::Text(context.password.clone())),
-                    ("legacy_password", Datum::OptionalText(record.text("pwdhash"))),
-                    ("is_admin", Datum::Bool(record.int("admin", 0) != 0 || uid == 1)),
-                    ("read_force", Datum::Integer(record.int("readforce", 0))),
-                    ("accepted", Datum::Integer(record.int("accepted", 0))),
-                    ("submitted", Datum::Integer(record.int("submited", 0))),
-                    ("grade", Datum::Integer(record.int("grade", 0))),
-                    ("group_id", Datum::Integer(record.int("gbelong", 1))),
-                    ("last_ip", Datum::OptionalText(record.text("lastip"))),
-                    ("password_tip", Datum::OptionalText(record.text("pwdtipques"))),
-                    ("password_tip_answer", Datum::OptionalText(record.text("pwdtipanshash"))),
-                    ("registered_at", Datum::Integer(record.int("regtime", 0))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "users",
+            stamp,
+                "id" => Datum::Integer(uid),
+                "username" => Datum::Text(username),
+                "name" => Datum::Text(name),
+                "email" => Datum::Text(email),
+                "real_name" => Datum::OptionalText(record.text("realname")),
+                "memo" => Datum::OptionalText(record.text("memo")),
+                "password" => Datum::Text(context.password.clone()),
+                "legacy_password" => Datum::OptionalText(record.text("pwdhash")),
+                "is_admin" => Datum::Bool(record.int("admin", 0) != 0 || uid == 1),
+                "read_force" => Datum::Integer(record.int("readforce", 0)),
+                "accepted" => Datum::Integer(record.int("accepted", 0)),
+                "submitted" => Datum::Integer(record.int("submited", 0)),
+                "grade" => Datum::Integer(record.int("grade", 0)),
+                "group_id" => Datum::Integer(record.int("gbelong", 1)),
+                "last_ip" => Datum::OptionalText(record.text("lastip")),
+                "password_tip" => Datum::OptionalText(record.text("pwdtipques")),
+                "password_tip_answer" => Datum::OptionalText(record.text("pwdtipanshash")),
+                "registered_at" => Datum::Integer(record.int("regtime", 0)),
+            )
         }
         "category" => {
             let caid = record.int("caid", 0);
@@ -228,16 +234,13 @@ fn map_row(table: &str, record: &Record<'_>, context: &mut ImportContext) -> Opt
                 .text("cname")
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| format!("cat-{caid}"));
-            Some(MappedRow::new(
-                "categories",
-                vec![
-                    ("id", Datum::Integer(caid)),
-                    ("name", Datum::Text(name)),
-                    ("memo", Datum::OptionalText(record.text("memo"))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "categories",
+            stamp,
+                "id" => Datum::Integer(caid),
+                "name" => Datum::Text(name),
+                "memo" => Datum::OptionalText(record.text("memo")),
+            )
         }
         "groups" => {
             let gid = record.int("gid", 0);
@@ -245,18 +248,15 @@ fn map_row(table: &str, record: &Record<'_>, context: &mut ImportContext) -> Opt
                 .text("gname")
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| format!("group-{gid}"));
-            Some(MappedRow::new(
-                "user_groups",
-                vec![
-                    ("id", Datum::Integer(gid)),
-                    ("name", Datum::Text(name)),
-                    ("memo", Datum::OptionalText(record.text("memo"))),
-                    ("admin_user_id", Datum::Integer(record.int("adminuid", 0))),
-                    ("parent_id", Datum::Integer(record.int("parent", 0))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "user_groups",
+            stamp,
+                "id" => Datum::Integer(gid),
+                "name" => Datum::Text(name),
+                "memo" => Datum::OptionalText(record.text("memo")),
+                "admin_user_id" => Datum::Integer(record.int("adminuid", 0)),
+                "parent_id" => Datum::Integer(record.int("parent", 0)),
+            )
         }
         "problem" => {
             let pid = record.int("pid", 0);
@@ -268,183 +268,147 @@ fn map_row(table: &str, record: &Record<'_>, context: &mut ImportContext) -> Opt
                 .text("filename")
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| format!("p{pid}"));
-            Some(MappedRow::new(
-                "problems",
-                vec![
-                    ("id", Datum::Integer(pid)),
-                    ("name", Datum::Text(name)),
-                    ("filename", Datum::Text(filename)),
-                    ("detail", Datum::OptionalText(record.text("detail"))),
-                    ("read_force", Datum::Integer(record.int("readforce", 0))),
-                    ("submittable", Datum::Bool(record.int("submitable", 1) != 0)),
-                    ("last_ac_user_id", Datum::Integer(record.int("lastacid", 0))),
-                    ("added_at", Datum::Integer(record.int("addtime", 0))),
-                    ("author_id", Datum::Integer(record.int("addid", 1))),
-                    ("data_count", Datum::Integer(record.int("datacnt", 0))),
-                    ("submit_count", Datum::Integer(record.int("submitcnt", 0))),
-                    ("accept_count", Datum::Integer(record.int("acceptcnt", 0))),
-                    ("time_limit", Datum::Integer(record.int("timelimit", 1000))),
-                    ("difficulty", Datum::Integer(record.int("difficulty", 0))),
-                    (
-                        "memory_limit",
-                        Datum::OptionalInteger(record.int_or_null("memorylimit")),
-                    ),
-                    ("plugin", Datum::Integer(record.int("plugin", 1))),
-                    ("group_id", Datum::Integer(record.int("group", 1))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "problems",
+            stamp,
+                "id" => Datum::Integer(pid),
+                "name" => Datum::Text(name),
+                "filename" => Datum::Text(filename),
+                "detail" => Datum::OptionalText(record.text("detail")),
+                "read_force" => Datum::Integer(record.int("readforce", 0)),
+                "submittable" => Datum::Bool(record.int("submitable", 1) != 0),
+                "last_ac_user_id" => Datum::Integer(record.int("lastacid", 0)),
+                "added_at" => Datum::Integer(record.int("addtime", 0)),
+                "author_id" => Datum::Integer(record.int("addid", 1)),
+                "data_count" => Datum::Integer(record.int("datacnt", 0)),
+                "submit_count" => Datum::Integer(record.int("submitcnt", 0)),
+                "accept_count" => Datum::Integer(record.int("acceptcnt", 0)),
+                "time_limit" => Datum::Integer(record.int("timelimit", 1000)),
+                "difficulty" => Datum::Integer(record.int("difficulty", 0)),
+                "memory_limit" => Datum::OptionalInteger(record.int_or_null("memorylimit")),
+                "plugin" => Datum::Integer(record.int("plugin", 1)),
+                "group_id" => Datum::Integer(record.int("group", 1)),
+            )
         }
-        "tag" => Some(MappedRow::new(
-            "problem_tags",
-            vec![
-                ("id", Datum::Integer(record.int("tid", 0))),
-                ("problem_id", Datum::Integer(record.int("pid", 0))),
-                ("category_id", Datum::Integer(record.int("caid", 0))),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
-        "comments" => Some(MappedRow::new(
-            "comments",
-            vec![
-                ("id", Datum::Integer(record.int("cid", 0))),
-                ("problem_id", Datum::Integer(record.int("pid", 0))),
-                ("user_id", Datum::Integer(record.int("uid", 0))),
-                ("detail", Datum::OptionalText(record.text("detail"))),
-                ("posted_at", Datum::Integer(record.int("stime", 0))),
-                ("show_code", Datum::Bool(record.int("showcode", 0) != 0)),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
-        "submit" => Some(MappedRow::new(
-            "submissions",
-            vec![
-                ("id", Datum::Integer(record.int("sid", 0))),
-                ("problem_id", Datum::Integer(record.int("pid", 0))),
-                ("user_id", Datum::Integer(record.int("uid", 0))),
-                ("language", Datum::Integer(record.int("lang", 0))),
-                ("result", Datum::OptionalText(record.text("result"))),
-                ("score", Datum::Integer(record.int("score", 0))),
-                ("memory", Datum::Integer(record.int("memory", 0))),
-                ("accepted", Datum::Integer(record.int("accepted", 0))),
-                ("submitted_at", Datum::Integer(record.int("subtime", 0))),
-                ("ip", Datum::OptionalText(record.text("IP"))),
-                ("runtime", Datum::Integer(record.int("runtime", 0))),
-                ("source_path", Datum::OptionalText(record.text("srcname"))),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
+        "tag" => row!(
+        "problem_tags",
+        stamp,
+            "id" => Datum::Integer(record.int("tid", 0)),
+            "problem_id" => Datum::Integer(record.int("pid", 0)),
+            "category_id" => Datum::Integer(record.int("caid", 0)),
+        ),
+        "comments" => row!(
+        "comments",
+        stamp,
+            "id" => Datum::Integer(record.int("cid", 0)),
+            "problem_id" => Datum::Integer(record.int("pid", 0)),
+            "user_id" => Datum::Integer(record.int("uid", 0)),
+            "detail" => Datum::OptionalText(record.text("detail")),
+            "posted_at" => Datum::Integer(record.int("stime", 0)),
+            "show_code" => Datum::Bool(record.int("showcode", 0) != 0),
+        ),
+        "submit" => row!(
+        "submissions",
+        stamp,
+            "id" => Datum::Integer(record.int("sid", 0)),
+            "problem_id" => Datum::Integer(record.int("pid", 0)),
+            "user_id" => Datum::Integer(record.int("uid", 0)),
+            "language" => Datum::Integer(record.int("lang", 0)),
+            "result" => Datum::OptionalText(record.text("result")),
+            "score" => Datum::Integer(record.int("score", 0)),
+            "memory" => Datum::Integer(record.int("memory", 0)),
+            "accepted" => Datum::Integer(record.int("accepted", 0)),
+            "submitted_at" => Datum::Integer(record.int("subtime", 0)),
+            "ip" => Datum::OptionalText(record.text("IP")),
+            "runtime" => Datum::Integer(record.int("runtime", 0)),
+            "source_path" => Datum::OptionalText(record.text("srcname")),
+        ),
         "compbase" => {
             let cbid = record.int("cbid", 0);
             let name = record
                 .text("cname")
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| format!("series-{cbid}"));
-            Some(MappedRow::new(
-                "contest_series",
-                vec![
-                    ("id", Datum::Integer(cbid)),
-                    ("name", Datum::Text(name)),
-                    ("contains", Datum::OptionalText(record.text("contains"))),
-                    ("owner_id", Datum::Integer(record.int("ouid", 0))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "contest_series",
+            stamp,
+                "id" => Datum::Integer(cbid),
+                "name" => Datum::Text(name),
+                "contains" => Datum::OptionalText(record.text("contains")),
+                "owner_id" => Datum::Integer(record.int("ouid", 0)),
+            )
         }
-        "comptime" => Some(MappedRow::new(
-            "contest_rounds",
-            vec![
-                ("id", Datum::Integer(record.int("ctid", 0))),
-                ("series_id", Datum::Integer(record.int("cbid", 0))),
-                ("intro", Datum::OptionalText(record.text("intro"))),
-                ("start_time", Datum::Integer(record.int("starttime", 0))),
-                ("end_time", Datum::Integer(record.int("endtime", 0))),
-                ("show_score", Datum::Integer(record.int("showscore", 0))),
-                ("read_force", Datum::Integer(record.int("readforce", 0))),
-                ("group_id", Datum::Integer(record.int("group", 1))),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
-        "compscore" => Some(MappedRow::new(
-            "contest_scores",
-            vec![
-                ("id", Datum::Integer(record.int("csid", 0))),
-                ("round_id", Datum::Integer(record.int("ctid", 0))),
-                ("user_id", Datum::Integer(record.int("uid", 0))),
-                ("problem_id", Datum::Integer(record.int("pid", 0))),
-                ("submitted_at", Datum::Integer(record.int("subtime", 0))),
-                ("language", Datum::Integer(record.int("lang", 0))),
-                ("score", Datum::Integer(record.int("score", 0))),
-                ("result", Datum::OptionalText(record.text("result"))),
-                ("memory", Datum::Integer(record.int("memory", 0))),
-                ("runtime", Datum::Integer(record.int("runtime", 0))),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
-        "page" => Some(MappedRow::new(
-            "pages",
-            vec![
-                ("id", Datum::Integer(record.int("aid", 0))),
-                ("user_id", Datum::Integer(record.int("uid", 0))),
-                ("posted_at", Datum::Integer(record.int("time", 0))),
-                ("edited_at", Datum::Integer(record.int("etime", 0))),
-                ("title", Datum::Text(record.text("title").unwrap_or_default())),
-                ("read_force", Datum::Integer(record.int("force", 0))),
-                ("group_id", Datum::Integer(record.int("group", 0))),
-                ("body", Datum::Text(record.text("text").unwrap_or_default())),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
-        "mail" => Some(MappedRow::new(
-            "mails",
-            vec![
-                ("id", Datum::Integer(record.int("mid", 0))),
-                ("from_id", Datum::Integer(record.int("fromid", 0))),
-                ("to_id", Datum::Integer(record.int("toid", 0))),
-                ("sent_at", Datum::Integer(record.int("time", 0))),
-                ("read", Datum::Bool(record.int("readed", 0) != 0)),
-                ("title", Datum::Text(record.text("title").unwrap_or_default())),
-                ("body", Datum::OptionalText(record.text("msg"))),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
+        "comptime" => row!(
+        "contest_rounds",
+        stamp,
+            "id" => Datum::Integer(record.int("ctid", 0)),
+            "series_id" => Datum::Integer(record.int("cbid", 0)),
+            "intro" => Datum::OptionalText(record.text("intro")),
+            "start_time" => Datum::Integer(record.int("starttime", 0)),
+            "end_time" => Datum::Integer(record.int("endtime", 0)),
+            "show_score" => Datum::Integer(record.int("showscore", 0)),
+            "read_force" => Datum::Integer(record.int("readforce", 0)),
+            "group_id" => Datum::Integer(record.int("group", 1)),
+        ),
+        "compscore" => row!(
+        "contest_scores",
+        stamp,
+            "id" => Datum::Integer(record.int("csid", 0)),
+            "round_id" => Datum::Integer(record.int("ctid", 0)),
+            "user_id" => Datum::Integer(record.int("uid", 0)),
+            "problem_id" => Datum::Integer(record.int("pid", 0)),
+            "submitted_at" => Datum::Integer(record.int("subtime", 0)),
+            "language" => Datum::Integer(record.int("lang", 0)),
+            "score" => Datum::Integer(record.int("score", 0)),
+            "result" => Datum::OptionalText(record.text("result")),
+            "memory" => Datum::Integer(record.int("memory", 0)),
+            "runtime" => Datum::Integer(record.int("runtime", 0)),
+        ),
+        "page" => row!(
+        "pages",
+        stamp,
+            "id" => Datum::Integer(record.int("aid", 0)),
+            "user_id" => Datum::Integer(record.int("uid", 0)),
+            "posted_at" => Datum::Integer(record.int("time", 0)),
+            "edited_at" => Datum::Integer(record.int("etime", 0)),
+            "title" => Datum::Text(record.text("title").unwrap_or_default()),
+            "read_force" => Datum::Integer(record.int("force", 0)),
+            "group_id" => Datum::Integer(record.int("group", 0)),
+            "body" => Datum::Text(record.text("text").unwrap_or_default()),
+        ),
+        "mail" => row!(
+        "mails",
+        stamp,
+            "id" => Datum::Integer(record.int("mid", 0)),
+            "from_id" => Datum::Integer(record.int("fromid", 0)),
+            "to_id" => Datum::Integer(record.int("toid", 0)),
+            "sent_at" => Datum::Integer(record.int("time", 0)),
+            "read" => Datum::Bool(record.int("readed", 0) != 0),
+            "title" => Datum::Text(record.text("title").unwrap_or_default()),
+            "body" => Datum::OptionalText(record.text("msg")),
+        ),
         "settings" => {
             let ssid = record.int("ssid", 0);
             let name = record
                 .text("name")
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| format!("s{ssid}"));
-            Some(MappedRow::new(
-                "settings",
-                vec![
-                    ("id", Datum::Integer(ssid)),
-                    ("name", Datum::Text(name)),
-                    ("value", Datum::OptionalText(record.text("value"))),
-                    ("created_at", Datum::Timestamp(stamp)),
-                    ("updated_at", Datum::Timestamp(stamp)),
-                ],
-            ))
+            row!(
+            "settings",
+            stamp,
+                "id" => Datum::Integer(ssid),
+                "name" => Datum::Text(name),
+                "value" => Datum::OptionalText(record.text("value")),
+            )
         }
-        "privilege" => Some(MappedRow::new(
-            "privileges",
-            vec![
-                ("id", Datum::Integer(record.int("prid", 0))),
-                ("user_id", Datum::Integer(record.int("uid", 0))),
-                ("privilege", Datum::Integer(record.int("pri", 0))),
-                ("enabled", Datum::Bool(record.int("def", 0) != 0)),
-                ("created_at", Datum::Timestamp(stamp)),
-                ("updated_at", Datum::Timestamp(stamp)),
-            ],
-        )),
+        "privilege" => row!(
+        "privileges",
+        stamp,
+            "id" => Datum::Integer(record.int("prid", 0)),
+            "user_id" => Datum::Integer(record.int("uid", 0)),
+            "privilege" => Datum::Integer(record.int("pri", 0)),
+            "enabled" => Datum::Bool(record.int("def", 0) != 0),
+        ),
         _ => None,
     }
 }

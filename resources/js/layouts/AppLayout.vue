@@ -79,18 +79,20 @@ const shellStyle = computed((): Record<string, string> =>
 
 const currentPath = computed(() => page.url.split('?')[0].split('#')[0]);
 
-const navItems = computed<NavItem[]>(() => {
-    const items: NavItem[] = [
-        { label: '首页', href: '/', icon: 'home' },
-        { label: '题目', href: '/problems', icon: 'book' },
-        { label: '记录', href: '/submissions', icon: 'terminal' },
-        { label: '比赛', href: '/contests', icon: 'trophy', badge: live.value || upcoming.value || undefined },
-        { label: '页面', href: '/pages', icon: 'file' },
-        { label: '用户', href: '/users', icon: 'users' },
-        { label: '评论', href: '/comments', icon: 'message' },
-    ];
-    return items;
-});
+const navItems = computed<NavItem[]>(() => [
+    { label: '首页', href: '/', icon: 'home' },
+    { label: '题目', href: '/problems', icon: 'book' },
+    { label: '记录', href: '/submissions', icon: 'terminal' },
+    { label: '比赛', href: '/contests', icon: 'trophy', badge: live.value || upcoming.value || undefined },
+    { label: '页面', href: '/pages', icon: 'file' },
+    { label: '用户', href: '/users', icon: 'users' },
+    { label: '评论', href: '/comments', icon: 'message' },
+]);
+
+const footerItems = computed<NavItem[]>(() => [
+    { label: '帮助', href: '/help', icon: 'info' },
+    ...(canManage.value ? [{ label: '管理后台', href: '/admin', icon: 'shield' }] : []),
+]);
 
 const routeLabels: Record<string, string> = {
     problems: '题目',
@@ -164,14 +166,9 @@ function closeMobile(focus = true) {
 }
 
 function toggleTheme() {
-    if (isDark.value) {
-        const next = userStyle.value === 'dark' ? 'teal' : userStyle.value;
-        themeOverride.value = next;
-        if (typeof localStorage !== 'undefined') localStorage.setItem('cogs.theme', next);
-    } else {
-        themeOverride.value = 'dark';
-        if (typeof localStorage !== 'undefined') localStorage.setItem('cogs.theme', 'dark');
-    }
+    const next = isDark.value ? (userStyle.value === 'dark' ? 'teal' : userStyle.value) : 'dark';
+    themeOverride.value = next;
+    if (typeof localStorage !== 'undefined') localStorage.setItem('cogs.theme', next);
 }
 
 function applyLocale() {
@@ -244,11 +241,7 @@ async function toggleLocale() {
 
 function onKeydown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
-    const editing =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.isContentEditable;
+    const editing = !!target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable);
     if (event.key === '/' && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         searchInput.value?.focus();
@@ -383,27 +376,17 @@ onBeforeUnmount(() => {
 
             <div class="cogs-side-foot">
                 <Link
-                    href="/help"
+                    v-for="item in footerItems"
+                    :key="item.href"
+                    :href="item.href"
                     class="cogs-navlink"
-                    :class="{ 'is-active': isActive('/help') }"
-                    :aria-current="isActive('/help') ? 'page' : undefined"
-                    title="帮助"
+                    :class="{ 'is-active': isActive(item.href) }"
+                    :aria-current="isActive(item.href) ? 'page' : undefined"
+                    :title="item.label"
                     @click="closeMobile(false)"
                 >
-                    <Icon name="info" :size="17" />
-                    <span class="cogs-navlabel">帮助</span>
-                </Link>
-                <Link
-                    v-if="canManage"
-                    href="/admin"
-                    class="cogs-navlink"
-                    :class="{ 'is-active': isActive('/admin') }"
-                    :aria-current="isActive('/admin') ? 'page' : undefined"
-                    title="管理后台"
-                    @click="closeMobile(false)"
-                >
-                    <Icon name="shield" :size="17" />
-                    <span class="cogs-navlabel">管理后台</span>
+                    <Icon :name="item.icon" :size="17" />
+                    <span class="cogs-navlabel">{{ item.label }}</span>
                 </Link>
                 <p class="cogs-side-meta">COGS · 文件输入输出评测系统</p>
             </div>

@@ -709,7 +709,7 @@ Props：<code>links</code>（<code>{url,label,active}[]</code>）、<code>ariaLa
 ### 13.3 验证命令
 
     cd <repo>
-    npm run types:check
-    npm run build
+    bun run types:check
+    bun run build
 
 视觉检查至少覆盖：1440×900 亮/暗、1024×768、768×1024、390×844；移动抽屉；键盘 Tab 走查；<code>prefers-reduced-motion</code> 模拟。

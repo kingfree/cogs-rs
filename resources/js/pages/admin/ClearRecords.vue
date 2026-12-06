@@ -45,7 +45,8 @@ const hiddenCount = computed(() => Math.max(0, props.orphanFiles.length - previe
             </div>
 
             <Alert variant="warn" title="操作不可撤销">
-                清理前建议先下载数据库备份（<a href="/admin/backup" class="text-accent hover:underline">/admin/backup</a>），
+                清理前建议先下载数据库备份（<a href="/admin/backup" class="text-accent hover:underline">/admin/backup</a
+                >），
                 并确认这些文件都是历史残留。清理只影响磁盘上的源码文件。
             </Alert>
 
@@ -66,7 +67,12 @@ const hiddenCount = computed(() => Math.max(0, props.orphanFiles.length - previe
                 </p>
             </Card>
 
-            <Form action="/admin/clear-records" method="post" class="max-w-2xl space-y-4" v-slot="{ errors, processing }">
+            <Form
+                action="/admin/clear-records"
+                method="post"
+                class="max-w-2xl space-y-4"
+                v-slot="{ errors, processing }"
+            >
                 <Card title="确认清理" description="需要输入 CLEAR 才能提交；提交后立即删除文件。">
                     <div class="space-y-4">
                         <Field label="确认文本" required :error="errors.confirm" hint="区分大小写，输入 CLEAR。">

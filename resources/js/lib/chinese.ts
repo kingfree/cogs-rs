@@ -1,12 +1,9 @@
 /**
  * 页面繁简转换：OpenCC 转换器 + DOM 应用器。
  *
- * 设计要点：
- * - 每个文本节点 / 属性值都用 WeakMap 记住「原文」，切换语言时永远从原文重新转换，
- *   避免「简 → 繁 → 简」的二次漂移（OpenCC 的短语表并不是幂等的）。
- * - 文本节点可能被 Vue 重新渲染（Inertia 换页 / 列表刷新），所以用「当前值是否等于上次输出」
- *   判断是否出现了新的原文；是则把当前值当作新的原文。
- * - 代码块、编辑器、输入控件与可编辑区域永不转换，避免破坏源码和用户正在输入的内容。
+ * 每个文本节点 / 属性值都用 WeakMap 记住「原文」，切换语言时永远从原文重新转换，
+ * 避免「简 → 繁 → 简」的二次漂移（OpenCC 的短语表并不是幂等的）。
+ * 代码块、编辑器、输入控件与可编辑区域永不转换。
  */
 
 export type Locale = 'zh-CN' | 'zh-TW';
@@ -33,45 +30,37 @@ type Original = { source: string; output: string };
 const textOriginals = new WeakMap<Text, Original>();
 const attributeOriginals = new WeakMap<Element, Map<string, Original>>();
 
-let toTraditional: Converter | null = null;
-let toSimplified: Converter | null = null;
-let loadingTraditional: Promise<void> | null = null;
-let loadingSimplified: Promise<void> | null = null;
-
 /**
  * OpenCC 的词典很大，只有用户真的切到繁体时才按需加载对应方向，
  * 首屏与简体用户不需要为它付出 bundle 成本。
  */
-export async function ensureConverter(locale: Locale): Promise<boolean> {
-    if (locale === 'zh-TW') {
-        if (toTraditional) return true;
-        loadingTraditional ??= import('opencc-js/cn2t')
-            .then((module) => {
-                toTraditional = module.Converter({ from: 'cn', to: 'tw' });
-            })
-            .catch(() => {
-                loadingTraditional = null;
-            });
-        await loadingTraditional;
-        return Boolean(toTraditional);
-    }
+const LOADERS: Record<Locale, () => Promise<Converter>> = {
+    'zh-TW': () => import('opencc-js/cn2t').then((module) => module.Converter({ from: 'cn', to: 'tw' })),
+    'zh-CN': () => import('opencc-js/t2cn').then((module) => module.Converter({ from: 'tw', to: 'cn' })),
+};
+const converters: Partial<Record<Locale, Converter>> = {};
+const loadings: Partial<Record<Locale, Promise<void> | null>> = {};
 
-    if (toSimplified) return true;
-    loadingSimplified ??= import('opencc-js/t2cn')
-        .then((module) => {
-            toSimplified = module.Converter({ from: 'tw', to: 'cn' });
+export async function ensureConverter(locale: Locale): Promise<boolean> {
+    if (converters[locale]) return true;
+    loadings[locale] ??= LOADERS[locale]()
+        .then((converter) => {
+            converters[locale] = converter;
         })
         .catch(() => {
-            loadingSimplified = null;
+            loadings[locale] = null;
         });
-    await loadingSimplified;
-    return Boolean(toSimplified);
+    await loadings[locale];
+    return Boolean(converters[locale]);
 }
 
 /** 按目标语言取已加载的转换器；未加载时返回 null（调用方负责 prepare）。 */
 function converterFor(locale: Locale): Converter | null {
-    return locale === 'zh-TW' ? toTraditional : toSimplified;
+    return converters[locale] ?? null;
 }
+
+const TRADITIONAL = ['zh-tw', 'zh-hant', 'zh-hk', 'zh-mo', 'tw', 'hant'];
+const SIMPLIFIED = ['zh-cn', 'zh-hans', 'zh-sg', 'zh', 'cn', 'hans'];
 
 /** 把任意来源（localStorage / cookie / 属性）的值收敛成受支持的 Locale。 */
 export function normalizeLocale(value: unknown): Locale | null {
@@ -79,12 +68,8 @@ export function normalizeLocale(value: unknown): Locale | null {
 
     const raw = value.trim().toLowerCase().replace(/_/g, '-');
     if (!raw) return null;
-    if (raw === 'zh-tw' || raw === 'zh-hant' || raw === 'zh-hk' || raw === 'zh-mo' || raw === 'tw' || raw === 'hant') {
-        return 'zh-TW';
-    }
-    if (raw === 'zh-cn' || raw === 'zh-hans' || raw === 'zh-sg' || raw === 'zh' || raw === 'cn' || raw === 'hans') {
-        return 'zh-CN';
-    }
+    if (TRADITIONAL.includes(raw)) return 'zh-TW';
+    if (SIMPLIFIED.includes(raw)) return 'zh-CN';
     return null;
 }
 

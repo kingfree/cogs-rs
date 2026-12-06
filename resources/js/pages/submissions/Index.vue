@@ -9,8 +9,10 @@ import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
+import ResultLetters from '../../components/ui/ResultLetters.vue';
 import Select from '../../components/ui/Select.vue';
-import { isAccepted, letterMeta, resultLetters, resultSummary } from '../../lib/result';
+import { isAccepted, letterGroups, resultSummary } from '../../lib/result';
+import { userLabel } from '../../lib/text';
 
 type SubmissionRow = {
     id: number;
@@ -75,37 +77,8 @@ const displayOptions = [
     { label: '仅通过', value: 'ac' },
 ];
 
-type LetterGroup = { letter: string; count: number };
-
-/** The protocol letter block may wrap every 20 points, so read consecutive letter-only lines. */
-function protocolLetters(value?: string | null): string[] {
-    const letters: string[] = [];
-    for (const line of (value ?? '').split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-            if (letters.length) break;
-            continue;
-        }
-        if (!/^[AWTMERCDNP]+$/i.test(trimmed)) break;
-        letters.push(...resultLetters(trimmed));
-    }
-    return letters;
-}
-
-function letterGroups(value?: string | null): LetterGroup[] {
-    const counts = new Map<string, number>();
-    for (const letter of protocolLetters(value)) {
-        counts.set(letter, (counts.get(letter) ?? 0) + 1);
-    }
-    return Array.from(counts, ([letter, count]) => ({ letter, count }));
-}
-
 function lang(id: number) {
     return ({ 0: 'Pascal', 1: 'C', 2: 'C++', 3: 'Answer', 4: 'Python' } as Record<number, string>)[id] ?? String(id);
-}
-
-function userLabel(user?: { name: string; username: string } | null) {
-    return user?.name || user?.username || '已注销用户';
 }
 
 function search() {
@@ -134,12 +107,19 @@ function reset() {
             <template #meta>
                 <p v-if="submissions.total !== undefined" class="tnum mt-1 text-xs text-muted">
                     共 {{ submissions.total }} 条记录
-                    <template v-if="submissions.from && submissions.to">· 当前 {{ submissions.from }}–{{ submissions.to }}</template>
+                    <template v-if="submissions.from && submissions.to"
+                        >· 当前 {{ submissions.from }}–{{ submissions.to }}</template
+                    >
                 </p>
             </template>
         </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3" role="search" aria-label="筛选评测记录" @submit.prevent="search()">
+        <form
+            class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3"
+            role="search"
+            aria-label="筛选评测记录"
+            @submit.prevent="search()"
+        >
             <Field label="用户 UID" class="min-w-0 w-full sm:w-28">
                 <Input v-model="uid" name="uid" inputmode="numeric" placeholder="UID" />
             </Field>
@@ -156,7 +136,9 @@ function reset() {
                 <Input v-model="result" name="result" type="search" placeholder="Accepted / WA" />
             </Field>
             <Button type="submit" variant="secondary" icon="filter" class="self-end">检索</Button>
-            <Button v-if="hasFilters" type="button" variant="ghost" icon="refresh" class="self-end" @click="reset">重置</Button>
+            <Button v-if="hasFilters" type="button" variant="ghost" icon="refresh" class="self-end" @click="reset"
+                >重置</Button
+            >
         </form>
 
         <DataTable
@@ -180,17 +162,7 @@ function reset() {
                 <span v-else class="text-faint">—</span>
             </template>
             <template #cell-result="{ row }">
-                <div v-if="letterGroups(row.result).length" class="flex flex-wrap items-center gap-1">
-                    <Badge
-                        v-for="group in letterGroups(row.result)"
-                        :key="group.letter"
-                        :variant="letterMeta(group.letter).tone"
-                        size="sm"
-                        :title="letterMeta(group.letter).title"
-                    >
-                        {{ letterMeta(group.letter).label }}{{ group.count > 1 ? ` ×${group.count}` : '' }}
-                    </Badge>
-                </div>
+                <ResultLetters v-if="letterGroups(row.result).length" :result="row.result" class="gap-1" size="sm" />
                 <span
                     v-else
                     class="inline-block max-w-[16rem] truncate align-middle text-muted"
@@ -200,7 +172,9 @@ function reset() {
                 </span>
             </template>
             <template #cell-score="{ row }">
-                <span class="tnum" :class="isAccepted(row.result, row.accepted) ? 'text-success' : ''">{{ row.score }}</span>
+                <span class="tnum" :class="isAccepted(row.result, row.accepted) ? 'text-success' : ''">{{
+                    row.score
+                }}</span>
             </template>
             <template #cell-language="{ row }">{{ lang(row.language) }}</template>
             <template #cell-runtime="{ row }">

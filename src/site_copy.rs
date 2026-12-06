@@ -29,9 +29,9 @@ COGS-RS 是 CmYkRgB123 Online Grading System 的现代重构：Rust 后端负责
 
 ## 快速开始
 
-1. 安装 Rust 1.99+、Node.js LTS、Python 3（评测 Python 提交用）、可选 g++/gcc/fpc。
+1. 安装 Rust 1.99+、Bun、Python 3（评测 Python 提交用）、可选 g++/gcc/fpc。
 2. `cargo run -- migrate`，可选 `cargo run -- cogs:import` 导入 2012 备份。
-3. `npm install && npm run build`，然后 `cargo run` 与 `cargo run -- queue:work`。
+3. `bun install && bun run build`，然后 `cargo run` 与 `cargo run -- queue:work`。
 4. 打开 http://127.0.0.1:8000。
 
 ## 角色与权限

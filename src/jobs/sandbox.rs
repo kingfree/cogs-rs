@@ -66,11 +66,17 @@ pub fn minimal_env(workdir: &Path, exe: &Path) -> Vec<(String, String)> {
     if let Some(dir) = exe.parent() {
         let dir_s = dir.to_string_lossy().into_owned();
         env.push(("PATH".into(), dir_s.clone()));
-        let stem = exe.file_stem().and_then(|name| name.to_str()).unwrap_or_default();
-        if stem.to_ascii_lowercase().contains("python") {
-            env.push(("PYTHONHOME".into(), dir_s));
+        let is_python = exe
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .is_some_and(|stem| stem.to_ascii_lowercase().contains("python"));
+        if is_python {
             env.push(("PYTHONUTF8".into(), "1".into()));
             env.push(("PYTHONDONTWRITEBYTECODE".into(), "1".into()));
+            // A POSIX interpreter locates its stdlib on its own; PYTHONHOME=/usr/bin makes it abort.
+            if cfg!(windows) {
+                env.push(("PYTHONHOME".into(), dir_s));
+            }
         }
     }
 

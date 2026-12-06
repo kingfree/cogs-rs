@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import MarkdownView from '../../components/MarkdownView.vue';
 import Card from '../../components/ui/Card.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 
 type UserRef = { name: string; username: string };
@@ -56,24 +57,29 @@ const sentAt = props.mail.sent_at ? new Date(props.mail.sent_at * 1000).toLocale
             <aside class="space-y-4">
                 <Card title="信件信息" padding="sm">
                     <dl class="space-y-2 text-sm">
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="flex-none text-muted">发件人</dt>
-                            <dd class="min-w-0 text-right">
-                                <span class="block truncate">{{ sender }}</span>
-                                <span v-if="mail.from" class="block truncate text-xs text-faint">@{{ mail.from.username }}</span>
-                            </dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-3">
-                            <dt class="flex-none text-muted">收件人</dt>
-                            <dd class="min-w-0 text-right">
-                                <span class="block truncate">{{ recipient }}</span>
-                                <span v-if="mail.to" class="block truncate text-xs text-faint">@{{ mail.to.username }}</span>
-                            </dd>
-                        </div>
-                        <div v-if="sentAt" class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">时间</dt>
-                            <dd class="tnum text-right text-xs">{{ sentAt }}</dd>
-                        </div>
+                        <DescRow
+                            label="发件人"
+                            align="start"
+                            dt-class="flex-none text-muted"
+                            dd-class="min-w-0 text-right"
+                        >
+                            <span class="block truncate">{{ sender }}</span>
+                            <span v-if="mail.from" class="block truncate text-xs text-faint"
+                                >@{{ mail.from.username }}</span
+                            >
+                        </DescRow>
+                        <DescRow
+                            label="收件人"
+                            align="start"
+                            dt-class="flex-none text-muted"
+                            dd-class="min-w-0 text-right"
+                        >
+                            <span class="block truncate">{{ recipient }}</span>
+                            <span v-if="mail.to" class="block truncate text-xs text-faint"
+                                >@{{ mail.to.username }}</span
+                            >
+                        </DescRow>
+                        <DescRow v-if="sentAt" label="时间" dd-class="tnum text-right text-xs">{{ sentAt }}</DescRow>
                     </dl>
                 </Card>
 

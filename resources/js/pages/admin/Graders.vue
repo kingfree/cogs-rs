@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Form, router, usePoll } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import Alert from '../../components/ui/Alert.vue';
 import Badge from '../../components/ui/Badge.vue';
@@ -11,6 +11,7 @@ import Dialog from '../../components/ui/Dialog.vue';
 import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
+import { useConfirmDelete } from '../../lib/dialog';
 
 type GraderRow = {
     id: number;
@@ -53,44 +54,18 @@ function refresh() {
     router.reload({ only: ['graders'] });
 }
 
-const pending = ref<GraderRow | null>(null);
-const deleting = ref(false);
-
-const confirmOpen = computed({
-    get: () => pending.value !== null,
-    set: (open: boolean) => {
-        if (!open) pending.value = null;
-    },
-});
+const {
+    pending,
+    deleting,
+    open: confirmOpen,
+    confirm: confirmDelete,
+} = useConfirmDelete<GraderRow>((grader) => '/admin/graders/' + grader.id + '/delete');
 
 const confirmDescription = computed(() =>
     pending.value
         ? '确定删除评测机 ' + pending.value.address + ' 吗？删除后不会再派发任务，正在运行的心跳会停止。'
         : '',
 );
-
-function askDelete(grader: GraderRow) {
-    pending.value = grader;
-}
-
-function confirmDelete() {
-    const grader = pending.value;
-    if (!grader) return;
-    deleting.value = true;
-    router.post(
-        '/admin/graders/' + grader.id + '/delete',
-        {},
-        {
-            preserveScroll: true,
-            onFinish: () => {
-                deleting.value = false;
-            },
-            onSuccess: () => {
-                pending.value = null;
-            },
-        },
-    );
-}
 </script>
 
 <template>
@@ -151,7 +126,7 @@ function confirmDelete() {
                         <Form :action="'/admin/graders/' + row.id + '/stop'" method="post">
                             <Button type="submit" variant="secondary" size="sm" :disabled="!row.online">停止</Button>
                         </Form>
-                        <Button variant="ghost" size="sm" @click="askDelete(row)">删除</Button>
+                        <Button variant="ghost" size="sm" @click="pending = row">删除</Button>
                     </div>
                 </template>
             </DataTable>
@@ -160,7 +135,12 @@ function confirmDelete() {
                 <Form action="/admin/graders" method="post" class="space-y-4" v-slot="{ errors, processing }">
                     <Card title="添加评测机" description="新评测机默认启用，启动后由后端派生子进程。">
                         <div class="space-y-4">
-                            <Field label="地址" required :error="errors.address" hint="本地 WSL 填 wsl；远程评测机填 host:port。">
+                            <Field
+                                label="地址"
+                                required
+                                :error="errors.address"
+                                hint="本地 WSL 填 wsl；远程评测机填 host:port。"
+                            >
                                 <Input name="address" required placeholder="wsl" autocomplete="off" />
                             </Field>
                             <Field label="备注" :error="errors.memo" hint="写清机器用途，例如「校赛专用」">
@@ -184,7 +164,9 @@ function confirmDelete() {
                 </Form>
 
                 <Card title="工具链" description="当前评测机可用的编译器与运行时信息（只读）。">
-                    <pre class="max-h-80 overflow-auto rounded-cogs border border-line bg-surface-2 p-3 font-mono text-xs leading-relaxed text-muted">{{ toolchain }}</pre>
+                    <pre
+                        class="max-h-80 overflow-auto rounded-cogs border border-line bg-surface-2 p-3 font-mono text-xs leading-relaxed text-muted"
+                        >{{ toolchain }}</pre>
                     <Alert class="mt-4" variant="info" title="排错提示">
                         启动失败时先看这里的工具链输出；WSL 模式需要已安装对应的编译器与沙箱依赖。
                     </Alert>

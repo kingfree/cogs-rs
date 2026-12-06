@@ -24,11 +24,11 @@ COGS（CmYkRgB123 Online Grading System）是 ByVoid 与 Kingfree 在 2008–201
 ## 快速开始
 
 ```powershell
-# 1. 依赖：Rust 1.99+、Node.js LTS、Python 3（可选 g++/gcc/fpc）
+# 1. 依赖：Rust 1.99+、Bun、Python 3（可选 g++/gcc/fpc）
 cargo run -- migrate
 cargo run -- cogs:import   # 可选：导入 2012 备份（会把业务表重建为原站数据）
-npm install
-npm run build
+bun install
+bun run build
 cargo run                  # 终端 1：Web 服务
 cargo run -- queue:work    # 终端 2：评测队列
 ```
@@ -43,12 +43,25 @@ cargo run -- queue:work    # 终端 2：评测队列
 ## 测试
 
 ```powershell
-cargo test                 # 24 项：导入器、认证、权限、赛事、评测协议
-npm run types:check
-npm run build
+cargo test                 # 39 项：导入器、认证、权限、赛事、评测协议、路由与纯函数
+bun run types:check
+bun run check
+bun run build
 ```
 
 测试使用内存 SQLite，在应用启动钩子里执行迁移；不会触碰 `storage/app/private` 等真实开发数据。
+
+## 性能基准
+
+```powershell
+cargo bench --bench perf   # 纯函数微基准 + 播种 200 题 / 1000 提交后的路由端到端延迟
+```
+
+## 发布
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml`：构建前端资源与 release 二进制，打包
+`cogs-<tag>-linux-x86_64.tar.gz`（含 `resources/views`、`public/`、`storage/` 骨架与 `.env.example`）
+并发布到 GitHub Releases。解包后 `./cogs migrate && ./cogs` 即可运行。
 
 ## 文档
 

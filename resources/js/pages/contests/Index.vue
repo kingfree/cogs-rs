@@ -140,7 +140,13 @@ const columns = [
                 <Select v-model="state" name="state" :options="stateOptions" />
             </Field>
             <Field label="关键词" class="min-w-0 w-full sm:w-64">
-                <Input v-model="keyword" name="key" type="search" placeholder="比赛名称 / 场次编号" autocomplete="off" />
+                <Input
+                    v-model="keyword"
+                    name="key"
+                    type="search"
+                    placeholder="比赛名称 / 场次编号"
+                    autocomplete="off"
+                />
             </Field>
             <Button v-if="hasFilter" variant="ghost" icon="x" class="self-end" @click="resetFilters">清空筛选</Button>
         </div>
@@ -161,7 +167,9 @@ const columns = [
             caption="比赛列表"
         >
             <template #cell-name="{ row }">
-                <Link :href="`/contests/${row.id}`" class="font-medium text-accent hover:underline">{{ roundName(row) }}</Link>
+                <Link :href="`/contests/${row.id}`" class="font-medium text-accent hover:underline">{{
+                    roundName(row)
+                }}</Link>
                 <p v-if="row.intro" class="mt-0.5 line-clamp-1 text-xs text-faint">{{ row.intro }}</p>
             </template>
             <template #cell-state="{ row }">

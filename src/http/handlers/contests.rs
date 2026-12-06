@@ -63,10 +63,7 @@ pub async fn show(auth: Auth<User>, round: ContestRound) -> laravel::Result<Page
         .with(ContestRound::series)
         .find_or_fail(round.id)
         .await?;
-    let privileged = match &viewer {
-        Some(user) => support::can(user, support::PRI_VIEW_CONTEST).await?,
-        None => false,
-    };
+    let privileged = support::can_opt(viewer.as_ref(), support::PRI_VIEW_CONTEST).await?;
     let read_force = viewer.as_ref().map(|user| user.read_force).unwrap_or(0);
     if round.read_force > read_force && !privileged {
         laravel::abort!(403);
@@ -165,10 +162,7 @@ pub async fn show(auth: Auth<User>, round: ContestRound) -> laravel::Result<Page
 
     let running = started && !ended;
     let status = round.status(now);
-    let can_edit = match &viewer {
-        Some(user) => support::can(user, support::PRI_EDIT_CONTEST).await?,
-        None => false,
-    };
+    let can_edit = support::can_opt(viewer.as_ref(), support::PRI_EDIT_CONTEST).await?;
 
     Ok(inertia::render(
         "contests/Show",
@@ -191,9 +185,7 @@ pub async fn show(auth: Auth<User>, round: ContestRound) -> laravel::Result<Page
 }
 
 pub async fn create_series(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     Ok(inertia::render(
         "contests/SeriesEdit",
         props! { series => None::<ContestSeries> },
@@ -201,9 +193,7 @@ pub async fn create_series(Authenticated(user): Authenticated<User>) -> laravel:
 }
 
 pub async fn edit_series(Authenticated(user): Authenticated<User>, series: ContestSeries) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     Ok(inertia::render(
         "contests/SeriesEdit",
         props! { series => Some(series) },
@@ -222,9 +212,7 @@ pub async fn store_series(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<SeriesForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     laravel::model::create!(ContestSeries {
         name: &form.name,
         contains: form.contains.as_deref(),
@@ -239,9 +227,7 @@ pub async fn update_series(
     mut series: ContestSeries,
     Valid(form): Valid<SeriesForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     laravel::model::update!(series {
         name: &form.name,
         contains: form.contains.as_deref(),
@@ -251,9 +237,7 @@ pub async fn update_series(
 }
 
 pub async fn create_round(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     let series = ContestSeries::query().order_by(ContestSeries::id.desc()).get().await?;
     Ok(inertia::render(
         "contests/RoundEdit",
@@ -262,9 +246,7 @@ pub async fn create_round(Authenticated(user): Authenticated<User>) -> laravel::
 }
 
 pub async fn edit_round(Authenticated(user): Authenticated<User>, round: ContestRound) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     let series = ContestSeries::query().order_by(ContestSeries::id.desc()).get().await?;
     Ok(inertia::render(
         "contests/RoundEdit",
@@ -294,9 +276,7 @@ pub async fn store_round(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<RoundForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     let round = laravel::model::create!(ContestRound {
         series_id: form.series_id,
         intro: form.intro.as_deref(),
@@ -315,9 +295,7 @@ pub async fn update_round(
     mut round: ContestRound,
     Valid(form): Valid<RoundForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_CONTEST).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_CONTEST).await?;
     laravel::model::update!(round {
         series_id: form.series_id,
         intro: form.intro.as_deref(),
@@ -333,10 +311,7 @@ pub async fn update_round(
 
 pub async fn export(auth: Auth<User>, round: ContestRound) -> laravel::Result<Download> {
     let viewer = auth.user().await?;
-    let privileged = match &viewer {
-        Some(user) => support::can(user, support::PRI_VIEW_CONTEST).await?,
-        None => false,
-    };
+    let privileged = support::can_opt(viewer.as_ref(), support::PRI_VIEW_CONTEST).await?;
     let ended = support::unix_now() >= i64::from(round.end_time);
     if !privileged && (round.show_score == 0 || !ended) {
         laravel::abort!(403);

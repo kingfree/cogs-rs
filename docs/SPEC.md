@@ -256,10 +256,10 @@ AWAAT
 | 目的 | 命令 |
 | --- | --- |
 | Rust 测试 | `cargo test`（全部内存 SQLite，`src/testing.rs` 在 boot 钩子跑迁移）；单测过滤 `cargo test grading` |
-| 前端类型 / 构建 | `npm run types:check`（`vue-tsc --noEmit`）；`npm run build`；SSR：`npm run build:ssr` |
-| Lint/格式 | `cargo clippy --all-targets`、`cargo fmt`、`npm run check` / `npm run check:fix` |
-| 开发 | `npm run dev`（server + queue + vite 三进程） |
-| CI 等价 | `.github/workflows/ci.yml`：`cargo fmt --check` → `clippy -D warnings` → `cargo test`；`npm ci` → `types:check` → `check` → `build` |
+| 前端类型 / 构建 | `bun run types:check`（`vue-tsc --noEmit`）；`bun run build`；SSR：`bun run build:ssr` |
+| Lint/格式 | `cargo clippy --all-targets`、`cargo fmt`、`bun run check` / `bun run check:fix` |
+| 开发 | `bun run dev`（server + queue + vite 三进程） |
+| CI 等价 | `.github/workflows/ci.yml`：`cargo fmt --check` → `clippy -D warnings` → `cargo test`；`bun install --frozen-lockfile` → `types:check` → `check` → `build` |
 ### 10.2 24 个测试（代码内可数）
 | 文件 | 数量 | 覆盖 |
 | --- | --- | --- |
@@ -276,7 +276,7 @@ AWAAT
 ```powershell
 cargo run -- migrate
 cargo run -- cogs:import        # 需要 storage/app/legacy/sql/cogs.sql
-npm run build
+bun run build
 cargo run                        # http://127.0.0.1:8000
 cargo run -- queue:work          # 另一个终端
 ```
@@ -314,11 +314,11 @@ cargo run -- queue:work          # 另一个终端
 ## 12. Agent 快速开始
 ### 12.1 五条命令
 ```powershell
-npm install
+bun install
 cargo run -- migrate
 cargo run -- cogs:import          # 可选：仅当 storage/app/legacy/sql/cogs.sql 存在
-npm run build; npm run dev         # 或分开 cargo run / cargo run -- queue:work
-cargo test; npm run types:check    # 提交前必跑
+bun run build; bun run dev         # 或分开 cargo run / cargo run -- queue:work
+cargo test; bun run types:check    # 提交前必跑
 ```
 ### 12.2 改代码前必读（按顺序）
 ① `AGENTS.md`（约定，注意 React 描述已过期）+ 本文 §3 §5 §12.3。② 要改的 handler 与对应 `resources/js/pages/**` 页面（props 名必须对齐，Inertia 不跨语言类型检查）。③ `src/support.rs`（权限/设置/字母/分组先看有没有现成函数）。④ `src/models/*.rs`（字段与 `Option` 关系，别凭 SQL 猜）。⑤ `.agents/skills/{writing-laravel-rust-apps,database-and-models,auth-and-authorization,validation-and-input,queues-and-workflows,inertia-frontend,testing-laravel-rust-apps}/SKILL.md`——框架 API 必须查版本匹配文档，禁止按 PHP Laravel 或其它 Rust 框架猜。
@@ -333,7 +333,7 @@ cargo test; npm run types:check    # 提交前必跑
 | 用 `DataTable`/`Card`/`Button` 等 17 个组件 | 每页自己发明表格/按钮样式 |
 ### 12.4 提交前检查清单
 - [ ] `cargo test` 全绿（含新增测试）；`cargo fmt`；`cargo clippy --all-targets` 无新警告。
-- [ ] `npm run types:check` 0 错误；`npm run build` 成功；`npm run check` 通过。
+- [ ] `bun run types:check` 0 错误；`bun run build` 成功；`bun run check` 通过。
 - [ ] props 键名与 Rust `props!` 一致；路由参数名与隐式绑定名一致（如 `{contest_round}`）。
 - [ ] 权限点在**服务端**判定（不只是 UI 隐藏），且用权限码。
 - [ ] 富文本仍走 Markdown 管线；历史 HTML 只净化不改写。

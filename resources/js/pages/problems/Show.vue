@@ -7,6 +7,7 @@ import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Card from '../../components/ui/Card.vue';
 import CodeEditor from '../../components/CodeEditor.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Field from '../../components/ui/Field.vue';
 import Icon from '../../components/ui/Icon.vue';
@@ -15,6 +16,7 @@ import MarkdownView from '../../components/MarkdownView.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Select from '../../components/ui/Select.vue';
 import Textarea from '../../components/ui/Textarea.vue';
+import { formatTime, userLabel } from '../../lib/text';
 
 type Problem = {
     id: number;
@@ -61,8 +63,8 @@ const props = defineProps<{
 const page = usePage();
 const signedIn = computed(() => Boolean(page.props.auth));
 
-const language = ref("2");
-const source = ref("");
+const language = ref('2');
+const source = ref('');
 const showCode = ref(false);
 
 const languageOptions = [
@@ -73,29 +75,16 @@ const languageOptions = [
 ];
 
 const editorLanguage = computed(
-    () =>
-        ({ 0: 'pascal', 1: 'c', 2: 'cpp', 4: 'python' } as Record<string, string>)[language.value] ??
-        'plaintext',
+    () => ({ 0: 'pascal', 1: 'c', 2: 'cpp', 4: 'python' } as Record<string, string>)[language.value] ?? 'plaintext',
 );
 
 const rate = computed(() => {
-    if (!props.problem.submit_count) return "0%";
+    if (!props.problem.submit_count) return '0%';
     return `${((props.problem.accept_count / props.problem.submit_count) * 100).toFixed(2)}%`;
 });
 
-function userLabel(user?: { name: string; username: string } | null) {
-    return user?.name || user?.username || '已注销用户';
-}
-
-function when(ts?: number | null) {
-    if (!ts) return '';
-    return new Date(ts * 1000).toLocaleString('zh-CN', {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-}
+const when = (ts?: number | null) =>
+    ts ? formatTime(ts, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
 <template>
@@ -112,7 +101,9 @@ function when(ts?: number | null) {
                     <Badge v-if="!problem.submittable" variant="warn" size="sm">待审核</Badge>
                     <span class="tnum text-xs text-muted">时限 {{ problem.time_limit }} ms</span>
                     <span class="tnum text-xs text-muted">内存 {{ problem.memory_limit ?? 128 }} MB</span>
-                    <span class="break-all text-xs text-muted">{{ problem.filename }}.in / {{ problem.filename }}.out</span>
+                    <span class="break-all text-xs text-muted"
+                        >{{ problem.filename }}.in / {{ problem.filename }}.out</span
+                    >
                 </div>
                 <div v-if="tags.length" class="mt-2 flex flex-wrap gap-1.5">
                     <Link
@@ -149,7 +140,12 @@ function when(ts?: number | null) {
                     <p v-else class="text-sm text-muted">这道题还没有详细描述，可以先联系出题人补充题面。</p>
                 </Card>
 
-                <Card v-if="canSubmit" id="submit" title="提交代码" description="评测使用文件输入输出，请勿读写标准输入输出。">
+                <Card
+                    v-if="canSubmit"
+                    id="submit"
+                    title="提交代码"
+                    description="评测使用文件输入输出，请勿读写标准输入输出。"
+                >
                     <Form
                         :action="`/problems/${problem.id}/submissions`"
                         method="post"
@@ -159,11 +155,7 @@ function when(ts?: number | null) {
                         <Field label="语言" :error="errors.language" class="sm:max-w-xs">
                             <Select v-model="language" name="language" :options="languageOptions" />
                         </Field>
-                        <Field
-                            label="源代码"
-                            :error="errors.source"
-                            hint="提交后可在记录页查看评测结果与源码。"
-                        >
+                        <Field label="源代码" :error="errors.source" hint="提交后可在记录页查看评测结果与源码。">
                             <CodeEditor
                                 v-model="source"
                                 name="source"
@@ -178,7 +170,11 @@ function when(ts?: number | null) {
                     </Form>
                 </Card>
                 <Alert v-else variant="info" title="暂不可提交">
-                    {{ signedIn ? '这道题尚未开放提交，审核通过后即可提交评测。' : '登录后可提交代码并参与评论。题目使用文件输入输出。' }}
+                    {{
+                        signedIn
+                            ? '这道题尚未开放提交，审核通过后即可提交评测。'
+                            : '登录后可提交代码并参与评论。题目使用文件输入输出。'
+                    }}
                 </Alert>
 
                 <Card title="评论" :description="`${comments.length} 条讨论，按时间倒序`">
@@ -193,18 +189,15 @@ function when(ts?: number | null) {
                                     {{ userLabel(comment.user) }}
                                 </Link>
                                 <span v-else>已注销用户</span>
-                                <span v-if="comment.posted_at" class="tnum text-faint">{{ when(comment.posted_at) }}</span>
+                                <span v-if="comment.posted_at" class="tnum text-faint">{{
+                                    when(comment.posted_at)
+                                }}</span>
                                 <Badge v-if="comment.show_code" variant="info" size="sm">附代码链接</Badge>
                             </div>
                             <MarkdownView :source="comment.detail || ''" class="mt-2" />
                         </article>
                     </div>
-                    <EmptyState
-                        v-else
-                        compact
-                        title="还没有评论"
-                        description="成为第一个分享思路的人。"
-                    />
+                    <EmptyState v-else compact title="还没有评论" description="成为第一个分享思路的人。" />
 
                     <Form
                         v-if="signedIn"
@@ -236,30 +229,12 @@ function when(ts?: number | null) {
             <aside class="space-y-4">
                 <Card title="统计">
                     <dl class="space-y-2 text-sm">
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">通过</dt>
-                            <dd class="tnum">{{ problem.accept_count }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">提交</dt>
-                            <dd class="tnum">{{ problem.submit_count }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">通过率</dt>
-                            <dd class="tnum">{{ rate }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">测试点</dt>
-                            <dd class="tnum">{{ problem.data_count }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">时限</dt>
-                            <dd class="tnum">{{ problem.time_limit }} ms</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted">内存</dt>
-                            <dd class="tnum">{{ problem.memory_limit ?? 128 }} MB</dd>
-                        </div>
+                        <DescRow label="通过" gap="2" dd-class="tnum">{{ problem.accept_count }}</DescRow>
+                        <DescRow label="提交" gap="2" dd-class="tnum">{{ problem.submit_count }}</DescRow>
+                        <DescRow label="通过率" gap="2" dd-class="tnum">{{ rate }}</DescRow>
+                        <DescRow label="测试点" gap="2" dd-class="tnum">{{ problem.data_count }}</DescRow>
+                        <DescRow label="时限" gap="2" dd-class="tnum">{{ problem.time_limit }} ms</DescRow>
+                        <DescRow label="内存" gap="2" dd-class="tnum">{{ problem.memory_limit ?? 128 }} MB</DescRow>
                     </dl>
                 </Card>
 
@@ -271,20 +246,22 @@ function when(ts?: number | null) {
                             </Link>
                             <span class="text-xs text-muted">分</span>
                         </div>
-                        <Link :href="`/submissions/${mine.id}`" class="text-xs text-accent hover:underline">查看详情</Link>
+                        <Link :href="`/submissions/${mine.id}`" class="text-xs text-accent hover:underline"
+                            >查看详情</Link
+                        >
                     </div>
                 </Card>
 
                 <Card title="本题排名" description="按得分排序的前 12 条提交">
                     <ol v-if="ranks.length" class="space-y-2 text-sm">
-                        <li v-for="(row, index) in ranks" :key="row.id" class="flex items-baseline justify-between gap-2">
+                        <li
+                            v-for="(row, index) in ranks"
+                            :key="row.id"
+                            class="flex items-baseline justify-between gap-2"
+                        >
                             <span class="flex min-w-0 items-baseline gap-2">
                                 <span class="tnum w-5 shrink-0 text-xs text-faint">{{ index + 1 }}</span>
-                                <Link
-                                    v-if="row.user"
-                                    :href="`/users/${row.user.id}`"
-                                    class="truncate hover:underline"
-                                >
+                                <Link v-if="row.user" :href="`/users/${row.user.id}`" class="truncate hover:underline">
                                     {{ userLabel(row.user) }}
                                 </Link>
                                 <span v-else class="truncate text-faint">已注销用户</span>

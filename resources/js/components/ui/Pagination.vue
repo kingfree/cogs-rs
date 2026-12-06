@@ -80,12 +80,7 @@ const parsedLinks = computed<ParsedLink[]>(() =>
             label.startsWith('‹')
         ) {
             kind = 'prev';
-        } else if (
-            lower.includes('next') ||
-            lower === '下一页' ||
-            label.endsWith('»') ||
-            label.endsWith('›')
-        ) {
+        } else if (lower.includes('next') || lower === '下一页' || label.endsWith('»') || label.endsWith('›')) {
             kind = 'next';
         } else if (numeric !== null) {
             kind = 'page';
@@ -109,18 +104,8 @@ const pageLinks = computed(() => {
     return map;
 });
 
-const lastPage = computed(() => {
-    let last = 0;
-    for (const page of pageLinks.value.keys()) last = Math.max(last, page);
-    return last;
-});
-
-const currentPage = computed(() => {
-    for (const link of parsedLinks.value) {
-        if (link.kind === 'page' && link.active && link.page !== null) return link.page;
-    }
-    return 1;
-});
+const lastPage = computed(() => Math.max(0, ...pageLinks.value.keys()));
+const currentPage = computed(() => parsedLinks.value.find((link) => link.kind === 'page' && link.active)?.page ?? 1);
 
 const previousUrl = computed(() => parsedLinks.value.find((link) => link.kind === 'prev')?.url ?? null);
 const nextUrl = computed(() => parsedLinks.value.find((link) => link.kind === 'next')?.url ?? null);
@@ -152,13 +137,16 @@ const items = computed<PaginationItem[]>(() => {
     }
     return list;
 });
-
-const hasPages = computed(() => lastPage.value > 1);
 </script>
 
 <template>
-    <nav v-if="hasPages" :aria-label="ariaLabel" class="pagination flex-wrap">
-        <Link v-if="previousUrl" :href="previousUrl" class="page-link bg-surface hover:bg-surface-2" aria-label="上一页">
+    <nav v-if="lastPage > 1" :aria-label="ariaLabel" class="pagination flex-wrap">
+        <Link
+            v-if="previousUrl"
+            :href="previousUrl"
+            class="page-link bg-surface hover:bg-surface-2"
+            aria-label="上一页"
+        >
             上一页
         </Link>
         <span v-else class="page-link bg-surface is-disabled" aria-disabled="true">上一页</span>
@@ -181,7 +169,12 @@ const hasPages = computed(() => lastPage.value > 1);
             >
                 {{ item.page }}
             </Link>
-            <span v-else class="page-link bg-surface is-disabled" aria-disabled="true" :aria-label="`第 ${item.page} 页`">
+            <span
+                v-else
+                class="page-link bg-surface is-disabled"
+                aria-disabled="true"
+                :aria-label="`第 ${item.page} 页`"
+            >
                 {{ item.page }}
             </span>
         </template>

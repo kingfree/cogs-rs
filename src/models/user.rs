@@ -45,16 +45,6 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
-impl User {
-    pub fn public_name(&self) -> &str {
-        if self.name.is_empty() {
-            &self.username
-        } else {
-            &self.name
-        }
-    }
-}
-
 #[factory(User)]
 pub struct UserFactory;
 

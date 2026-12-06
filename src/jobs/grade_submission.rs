@@ -94,41 +94,33 @@ impl GradeSubmission {
 /// Kept public so tests and future console commands can exercise the whole pipeline
 /// (letters, plugins, answer submissions) without going through the queue.
 pub async fn evaluate(problem: &Problem, submission: &Submission) -> GradeOutcome {
-    match grade(problem, submission).await {
-        Ok((result, score, runtime, memory, accepted)) => GradeOutcome {
-            result,
-            score,
-            runtime,
-            memory,
-            accepted,
-        },
-        Err(GradeFailure::Compile(message)) => GradeOutcome {
-            // C = 编译错误, the first letter of the COGS result protocol.
-            result: format!("C\nCompile Error\n{message}"),
-            score: 0,
-            runtime: 0,
-            memory: 0,
-            accepted: 0,
-        },
-        Err(GradeFailure::NoSource) => GradeOutcome {
-            // N = 没有源代码.
-            result: "N\nNo Source Code\n未找到源代码文件（source_path 为空或不可读）。".into(),
-            score: 0,
-            runtime: 0,
-            memory: 0,
-            accepted: 0,
-        },
-        Err(GradeFailure::System(message)) => GradeOutcome {
-            result: format!("System Error\n{message}"),
-            score: 0,
-            runtime: 0,
-            memory: 0,
-            accepted: 0,
-        },
+    let (result, score, runtime, memory, accepted) = match grade(problem, submission).await {
+        Ok(report) => report,
+        // C = 编译错误 and N = 没有源代码 are letters of the COGS result protocol.
+        Err(GradeFailure::Compile(message)) => (format!("C\nCompile Error\n{message}"), 0, 0, 0, 0),
+        Err(GradeFailure::NoSource) => (
+            "N\nNo Source Code\n未找到源代码文件（source_path 为空或不可读）。".into(),
+            0,
+            0,
+            0,
+            0,
+        ),
+        Err(GradeFailure::System(message)) => (format!("System Error\n{message}"), 0, 0, 0, 0),
+    };
+    GradeOutcome {
+        result,
+        score,
+        runtime,
+        memory,
+        accepted,
     }
 }
 
 type GradeReport = (String, i32, i32, i32, i32);
+
+fn system(error: impl std::fmt::Display) -> GradeFailure {
+    GradeFailure::System(error.to_string())
+}
 
 enum GradeFailure {
     Compile(String),
@@ -152,19 +144,11 @@ struct CaseComparison {
 async fn grade(problem: &Problem, submission: &Submission) -> Result<GradeReport, GradeFailure> {
     let source = submission.source_path.as_deref().ok_or(GradeFailure::NoSource)?;
     let work = PathBuf::from(format!("storage/app/private/judge/{}", submission.id));
-    fs::create_dir_all(&work)
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
-    fs::create_dir_all(work.join("tmp"))
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
-    let work = fs::canonicalize(&work)
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
+    fs::create_dir_all(&work).await.map_err(system)?;
+    fs::create_dir_all(work.join("tmp")).await.map_err(system)?;
+    let work = fs::canonicalize(&work).await.map_err(system)?;
 
-    let cases = load_cases(&problem.filename)
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
+    let cases = load_cases(&problem.filename).await.map_err(system)?;
     if cases.is_empty() {
         return Ok((
             format!(
@@ -190,9 +174,7 @@ async fn grade(problem: &Problem, submission: &Submission) -> Result<GradeReport
     }
     let ext = language_extension(submission.language);
     let src_path = work.join(format!("{}.{}", problem.filename, ext));
-    fs::copy(source, &src_path)
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
+    fs::copy(source, &src_path).await.map_err(system)?;
 
     let executable = compile(submission.language, &src_path, &work, &problem.filename).await?;
 
@@ -222,9 +204,7 @@ async fn grade(problem: &Problem, submission: &Submission) -> Result<GradeReport
 
         let input_file = work.join(format!("{}.in", problem.filename));
         let output_file = work.join(format!("{}.out", problem.filename));
-        fs::write(&input_file, case.input.as_bytes())
-            .await
-            .map_err(|error| GradeFailure::System(error.to_string()))?;
+        fs::write(&input_file, case.input.as_bytes()).await.map_err(system)?;
         let _ = fs::remove_file(&output_file).await;
 
         let argv = run_argv(submission.language, &executable, &src_path);
@@ -236,12 +216,10 @@ async fn grade(problem: &Problem, submission: &Submission) -> Result<GradeReport
                 move || crate::jobs::wsl::run(&argv, &work, &limits)
             })
             .await
-            .map_err(|error| GradeFailure::System(error.to_string()))?
+            .map_err(system)?
             .map_err(|error| GradeFailure::System(error.to_string()))?
         } else {
-            sandbox::run(&argv, &work, &limits)
-                .await
-                .map_err(|error| GradeFailure::System(error.to_string()))?
+            sandbox::run(&argv, &work, &limits).await.map_err(system)?
         };
 
         let elapsed = i32::try_from(run.wall_time.as_millis()).unwrap_or(i32::MAX);
@@ -329,9 +307,7 @@ async fn grade_answer(
     };
 
     let output_file = work.join(format!("{}.out", problem.filename));
-    fs::write(&output_file, answer.as_bytes())
-        .await
-        .map_err(|error| GradeFailure::System(error.to_string()))?;
+    fs::write(&output_file, answer.as_bytes()).await.map_err(system)?;
 
     let comparison = compare_case(problem.plugin, case, &output_file, &answer, expected).await;
     let letter = if comparison.passed { 'A' } else { 'W' };
@@ -372,36 +348,32 @@ async fn compare_case(
 ) -> CaseComparison {
     if matches!(plugin, 0 | 3) {
         let Some(data_dir) = case.input_path.parent() else {
-            return CaseComparison {
-                passed: outputs_match(1, output, expected),
-                note: Some("未找到 checker，回退简单对比".into()),
-            };
+            return fallback(output, expected, "未找到 checker，回退简单对比");
         };
         let Some(found) = checker::find(data_dir) else {
-            return CaseComparison {
-                passed: outputs_match(1, output, expected),
-                note: Some("未找到 checker，回退简单对比".into()),
-            };
+            return fallback(output, expected, "未找到 checker，回退简单对比");
         };
         let Some(answer_path) = case.answer_path.as_deref() else {
-            return CaseComparison {
-                passed: outputs_match(1, output, expected),
-                note: Some("未找到答案文件，回退简单对比".into()),
-            };
+            return fallback(output, expected, "未找到答案文件，回退简单对比");
         };
         let workdir = output_path.parent().unwrap_or(data_dir);
         return match checker::run(&found, workdir, &case.input_path, output_path, answer_path).await {
             Ok(passed) => CaseComparison { passed, note: None },
-            Err(error) => CaseComparison {
-                passed: outputs_match(1, output, expected),
-                note: Some(format!("{} {error}，回退简单对比", found.label())),
-            },
+            Err(error) => fallback(output, expected, &format!("{} {error}，回退简单对比", found.label())),
         };
     }
 
     CaseComparison {
         passed: outputs_match(plugin, output, expected),
         note: None,
+    }
+}
+
+/// The documented fallback: the simple comparison, annotated in the result.
+fn fallback(output: &str, expected: &str, note: &str) -> CaseComparison {
+    CaseComparison {
+        passed: outputs_match(1, output, expected),
+        note: Some(note.into()),
     }
 }
 
@@ -457,7 +429,7 @@ async fn compile(language: i32, src: &Path, work: &Path, filename: &str) -> Resu
         let filename = filename.to_string();
         return tokio::task::spawn_blocking(move || crate::jobs::wsl::compile(language, &src, &work, &filename))
             .await
-            .map_err(|error| GradeFailure::System(error.to_string()))?
+            .map_err(system)?
             .map_err(GradeFailure::Compile);
     }
 

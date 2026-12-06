@@ -43,7 +43,12 @@ defineProps<{
 
                 <Card title="账号信息">
                     <div class="space-y-4">
-                        <Field label="用户名称" :error="errors.username" hint="3–24 位，小写字母开头，可含数字、下划线和连字符。" required>
+                        <Field
+                            label="用户名称"
+                            :error="errors.username"
+                            hint="3–24 位，小写字母开头，可含数字、下划线和连字符。"
+                            required
+                        >
                             <Input name="username" autocomplete="username" maxlength="24" required />
                         </Field>
                         <Field label="用户昵称" :error="errors.name" hint="显示在排名与评论中。" required>
@@ -60,7 +65,11 @@ defineProps<{
                         <Field label="真实姓名" :error="errors.real_name">
                             <Input name="real_name" maxlength="8" autocomplete="name" />
                         </Field>
-                        <Field label="提示问题" :error="errors.password_tip" hint="忘记密码时用于验证身份，最多 64 个字符。">
+                        <Field
+                            label="提示问题"
+                            :error="errors.password_tip"
+                            hint="忘记密码时用于验证身份，最多 64 个字符。"
+                        >
                             <Input name="password_tip" maxlength="64" />
                         </Field>
                         <Field label="问题答案" :error="errors.password_tip_answer">
@@ -85,7 +94,9 @@ defineProps<{
 
                 <Card title="验证码" description="请计算下面的算式，结果用于确认你是真人。">
                     <div class="space-y-3">
-                        <p class="rounded-cogs border border-line bg-surface-2 px-3 py-2 font-mono text-sm tracking-wider">
+                        <p
+                            class="rounded-cogs border border-line bg-surface-2 px-3 py-2 font-mono text-sm tracking-wider"
+                        >
                             {{ captcha }}
                         </p>
                         <Field label="验证码答案" :error="errors.captcha" required>

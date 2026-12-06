@@ -1,5 +1,5 @@
 mod checker;
-mod compare;
+pub mod compare;
 mod grade_submission;
 mod sandbox;
 mod toolchain;

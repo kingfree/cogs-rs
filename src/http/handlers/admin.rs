@@ -17,7 +17,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 }
 
 pub async fn settings(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    deny_unless(&user, support::PRI_SETTINGS).await?;
+    support::require(&user, support::PRI_SETTINGS).await?;
     let settings = Setting::query().order_by(Setting::name.asc()).get().await?;
     Ok(inertia::render("admin/Settings", props! { settings }))
 }
@@ -33,7 +33,7 @@ pub async fn update_setting(
     mut setting: Setting,
     Valid(form): Valid<SettingValue>,
 ) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_SETTINGS).await?;
+    support::require(&user, support::PRI_SETTINGS).await?;
     laravel::model::update!(setting {
         value: form.value.as_deref()
     })
@@ -42,16 +42,16 @@ pub async fn update_setting(
 }
 
 pub async fn privileges(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    deny_unless(&user, support::PRI_EDIT_PRIVILEGE).await?;
+    support::require(&user, support::PRI_EDIT_PRIVILEGE).await?;
     let privileges = Privilege::query()
         .with(Privilege::user)
         .order_by(Privilege::id.desc())
         .paginate(40)
         .await?;
-    let catalog = support::privilege_catalog()
-        .into_iter()
+    let catalog: Vec<_> = support::PRIVILEGE_CATALOG
+        .iter()
         .map(|(id, name)| serde_json::json!({ "id": id, "name": name }))
-        .collect::<Vec<_>>();
+        .collect();
     Ok(inertia::render("admin/Privileges", props! { privileges, catalog }))
 }
 
@@ -68,7 +68,7 @@ pub async fn store_privilege(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<NewPrivilege>,
 ) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_EDIT_PRIVILEGE).await?;
+    support::require(&user, support::PRI_EDIT_PRIVILEGE).await?;
     let exists = Privilege::query()
         .filter(Privilege::user_id.eq(form.user_id) & Privilege::privilege.eq(form.privilege))
         .exists()
@@ -88,13 +88,13 @@ pub async fn destroy_privilege(
     Authenticated(user): Authenticated<User>,
     privilege: Privilege,
 ) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_EDIT_PRIVILEGE).await?;
+    support::require(&user, support::PRI_EDIT_PRIVILEGE).await?;
     privilege.delete().await?;
     Ok(Redirect::to("/admin/privileges"))
 }
 
 pub async fn graders(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    deny_unless(&user, support::PRI_MANAGE_GRADER).await?;
+    support::require(&user, support::PRI_MANAGE_GRADER).await?;
     let rows = Grader::query().order_by(Grader::priority.desc()).get().await?;
     let graders = rows
         .iter()
@@ -133,7 +133,7 @@ pub async fn store_grader(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<NewGrader>,
 ) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_MANAGE_GRADER).await?;
+    support::require(&user, support::PRI_MANAGE_GRADER).await?;
     create!(Grader {
         address: &form.address,
         memo: form.memo.as_deref(),
@@ -145,13 +145,13 @@ pub async fn store_grader(
 }
 
 pub async fn destroy_grader(Authenticated(user): Authenticated<User>, grader: Grader) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_MANAGE_GRADER).await?;
+    support::require(&user, support::PRI_MANAGE_GRADER).await?;
     grader.delete().await?;
     Ok(Redirect::to("/admin/graders"))
 }
 
 pub async fn start_grader(Authenticated(user): Authenticated<User>, mut grader: Grader) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_MANAGE_GRADER).await?;
+    support::require(&user, support::PRI_MANAGE_GRADER).await?;
     if grader.online() {
         inertia::flash("toast", "评测机已在运行。")?;
         return Ok(Redirect::to("/admin/graders"));
@@ -171,7 +171,7 @@ pub async fn start_grader(Authenticated(user): Authenticated<User>, mut grader: 
 }
 
 pub async fn stop_grader(Authenticated(user): Authenticated<User>, mut grader: Grader) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_MANAGE_GRADER).await?;
+    support::require(&user, support::PRI_MANAGE_GRADER).await?;
     laravel::model::update!(grader { enabled: false }).await?;
     if let Some(pid) = grader.pid.filter(|pid| *pid > 0) {
         crate::jobs::wsl::kill_pid(pid as u32);
@@ -182,7 +182,7 @@ pub async fn stop_grader(Authenticated(user): Authenticated<User>, mut grader: G
 }
 
 pub async fn clear_form(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    deny_unless(&user, support::PRI_EDIT_USER).await?;
+    support::require(&user, support::PRI_EDIT_USER).await?;
     let count = Submission::query().count().await?;
     let orphans = orphan_sources().await?;
     Ok(inertia::render(
@@ -202,7 +202,7 @@ pub async fn clear_store(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<ClearConfirm>,
 ) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_EDIT_USER).await?;
+    support::require(&user, support::PRI_EDIT_USER).await?;
     if form.confirm != "CLEAR" {
         laravel::validation::invalid!(confirm => "请输入 CLEAR 确认。");
     }
@@ -245,14 +245,8 @@ async fn orphan_sources() -> laravel::Result<Vec<String>> {
     Ok(orphans)
 }
 
-async fn deny_unless(user: &User, need: i32) -> laravel::Result<()> {
-    if !support::can(user, need).await? {
-        laravel::abort!(403);
-    }
-    Ok(())
-}
 pub async fn recalculate_ranks(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
-    deny_unless(&user, support::PRI_GRADE).await?;
+    support::require(&user, support::PRI_GRADE).await?;
     let users = User::query().get().await?;
     for row in users {
         support::recalculate_user(row.id).await?;
@@ -262,6 +256,6 @@ pub async fn recalculate_ranks(Authenticated(user): Authenticated<User>) -> lara
 }
 
 pub async fn backup(Authenticated(user): Authenticated<User>) -> laravel::Result<File> {
-    deny_unless(&user, support::PRI_SETTINGS).await?;
+    support::require(&user, support::PRI_SETTINGS).await?;
     Ok(File::download("storage/app/database.sqlite"))
 }

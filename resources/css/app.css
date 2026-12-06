@@ -1971,13 +1971,13 @@ html[data-style='classic'] {
     }
 
     .page-view {
-    min-width: 0;
-}
+        min-width: 0;
+    }
 
-/* Grid children that hold tables or long code must be allowed to shrink on narrow screens. */
-.page-view :where(.grid) > * {
-    min-width: 0;
-}
+    /* Grid children that hold tables or long code must be allowed to shrink on narrow screens. */
+    .page-view :where(.grid) > * {
+        min-width: 0;
+    }
 
     .page-enter-active {
         transition:

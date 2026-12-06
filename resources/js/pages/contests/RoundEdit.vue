@@ -58,7 +58,12 @@ function preview(value: string) {
         <Form :action="action" method="post" class="max-w-2xl space-y-4" v-slot="{ errors, processing }">
             <Card title="场次信息">
                 <div class="space-y-4">
-                    <Field label="所属系列" required :error="errors.series_id" hint="系列里的 PID 列表决定本场比赛的题目。">
+                    <Field
+                        label="所属系列"
+                        required
+                        :error="errors.series_id"
+                        hint="系列里的 PID 列表决定本场比赛的题目。"
+                    >
                         <Select
                             name="series_id"
                             :model-value="round ? String(round.series_id) : ''"
@@ -69,7 +74,11 @@ function preview(value: string) {
                     </Field>
 
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <Field label="开始时间（Unix 秒）" :error="errors.start_time" :hint="'解析为：' + preview(start)">
+                        <Field
+                            label="开始时间（Unix 秒）"
+                            :error="errors.start_time"
+                            :hint="'解析为：' + preview(start)"
+                        >
                             <Input v-model="start" name="start_time" type="number" min="0" />
                         </Field>
                         <Field label="结束时间（Unix 秒）" :error="errors.end_time" :hint="'解析为：' + preview(end)">
@@ -77,7 +86,11 @@ function preview(value: string) {
                         </Field>
                     </div>
 
-                    <Field label="成绩公布" :error="errors.show_score" hint="赛中只显示本人成绩；公布后展示完整排名并可导出 CSV。">
+                    <Field
+                        label="成绩公布"
+                        :error="errors.show_score"
+                        hint="赛中只显示本人成绩；公布后展示完整排名并可导出 CSV。"
+                    >
                         <Select
                             name="show_score"
                             :model-value="String(round?.show_score ?? 1)"
@@ -86,17 +99,27 @@ function preview(value: string) {
                     </Field>
 
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <Field label="阅读权限（read_force）" :error="errors.read_force" hint="0 表示公开；用户阅读权限不低于该值才能看到本场。">
+                        <Field
+                            label="阅读权限（read_force）"
+                            :error="errors.read_force"
+                            hint="0 表示公开；用户阅读权限不低于该值才能看到本场。"
+                        >
                             <Input name="read_force" type="number" :model-value="round?.read_force ?? 0" />
                         </Field>
-                        <Field label="用户组（group_id）" :error="errors.group_id" hint="0 表示不限分组；否则只有该组及其子组可见。">
+                        <Field
+                            label="用户组（group_id）"
+                            :error="errors.group_id"
+                            hint="0 表示不限分组；否则只有该组及其子组可见。"
+                        >
                             <Input name="group_id" type="number" :model-value="round?.group_id ?? 0" />
                         </Field>
                     </div>
 
                     <div class="space-y-1.5">
                         <p class="field-label">比赛说明</p>
-                        <p class="field-hint">支持 Markdown（历史 HTML 仍可显示），显示在比赛页正文；留空则显示默认文案。</p>
+                        <p class="field-hint">
+                            支持 Markdown（历史 HTML 仍可显示），显示在比赛页正文；留空则显示默认文案。
+                        </p>
                         <MarkdownEditor v-model="intro" name="intro" />
                     </div>
                 </div>

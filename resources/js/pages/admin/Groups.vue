@@ -10,6 +10,8 @@ import Dialog from '../../components/ui/Dialog.vue';
 import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
+import { useDialogModel } from '../../lib/dialog';
+import { filterRows } from '../../lib/text';
 
 type GroupRow = { id: number; name: string; memo?: string | null; parent_id: number; admin_user_id: number };
 
@@ -17,16 +19,7 @@ const props = defineProps<{ groups: GroupRow[] }>();
 
 const keyword = ref('');
 
-const filtered = computed(() => {
-    const query = keyword.value.trim().toLowerCase();
-    if (!query) return props.groups;
-    return props.groups.filter(
-        (group) =>
-            group.name.toLowerCase().includes(query) ||
-            (group.memo ?? '').toLowerCase().includes(query) ||
-            String(group.id).includes(query),
-    );
-});
+const filtered = computed(() => filterRows(props.groups, keyword.value, (row) => [row.name, row.memo, row.id]));
 
 const columns = [
     { key: 'id', label: 'GID', width: '80px' },
@@ -46,18 +39,7 @@ function userLabel(id: number) {
     return id ? 'UID ' + id : '—';
 }
 
-const editing = ref<GroupRow | null>(null);
-
-const editOpen = computed({
-    get: () => editing.value !== null,
-    set: (open: boolean) => {
-        if (!open) editing.value = null;
-    },
-});
-
-function openEdit(group: GroupRow) {
-    editing.value = group;
-}
+const { current: editing, open: editOpen } = useDialogModel<GroupRow>();
 </script>
 
 <template>
@@ -104,7 +86,7 @@ function openEdit(group: GroupRow) {
                     <span class="tnum text-sm text-muted">{{ userLabel(row.admin_user_id) }}</span>
                 </template>
                 <template #cell-actions="{ row }">
-                    <Button variant="ghost" size="sm" @click="openEdit(row)">编辑</Button>
+                    <Button variant="ghost" size="sm" @click="editing = row">编辑</Button>
                 </template>
             </DataTable>
 
@@ -112,7 +94,12 @@ function openEdit(group: GroupRow) {
                 <Form action="/admin/groups" method="post" class="space-y-4" v-slot="{ errors, processing }">
                     <Card title="添加用户组" description="上级 ID 填 0 表示顶级分组；管理员 UID 可留 0。">
                         <div class="space-y-4">
-                            <Field label="组名" required :error="errors.name" hint="最多 64 个字符，全站唯一性由管理员自行维护。">
+                            <Field
+                                label="组名"
+                                required
+                                :error="errors.name"
+                                hint="最多 64 个字符，全站唯一性由管理员自行维护。"
+                            >
                                 <Input name="name" required autocomplete="off" />
                             </Field>
                             <Field label="备注" :error="errors.memo">
@@ -139,7 +126,12 @@ function openEdit(group: GroupRow) {
                             <Field label="用户 UID" required :error="errors.user_id" hint="在用户列表可查 UID。">
                                 <Input name="user_id" type="number" required min="1" />
                             </Field>
-                            <Field label="目标分组 GID" required :error="errors.group_id" hint="上表的 GID 列可直接参考。">
+                            <Field
+                                label="目标分组 GID"
+                                required
+                                :error="errors.group_id"
+                                hint="上表的 GID 列可直接参考。"
+                            >
                                 <Input name="group_id" type="number" required min="0" />
                             </Field>
                         </div>
@@ -151,7 +143,12 @@ function openEdit(group: GroupRow) {
             </div>
         </div>
 
-        <Dialog v-model="editOpen" title="编辑用户组" :description="editing ? 'GID ' + editing.id + ' · ' + editing.name : ''" size="md">
+        <Dialog
+            v-model="editOpen"
+            title="编辑用户组"
+            :description="editing ? 'GID ' + editing.id + ' · ' + editing.name : ''"
+            size="md"
+        >
             <Form
                 v-if="editing"
                 :action="'/admin/groups/' + editing.id"

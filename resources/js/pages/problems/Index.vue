@@ -11,6 +11,7 @@ import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
 import Select from '../../components/ui/Select.vue';
+import type { Column } from '../../components/ui/table';
 
 type ProblemRow = {
     id: number;
@@ -23,14 +24,6 @@ type ProblemRow = {
     memory_limit?: number | null;
     plugin: number;
     submittable: boolean;
-};
-
-type Column = {
-    key: string;
-    label: string;
-    align?: 'left' | 'center' | 'right';
-    width?: string;
-    sortable?: boolean;
 };
 
 const props = defineProps<{
@@ -57,9 +50,7 @@ const difficulty = ref(props.filters.diff == null ? '' : String(props.filters.di
 const category = ref(props.filters.caid == null ? '' : String(props.filters.caid));
 const keyword = ref(props.filters.key ?? '');
 
-const categoryOptions = computed(() =>
-    props.categories.map((item) => ({ label: item.name, value: String(item.id) })),
-);
+const categoryOptions = computed(() => props.categories.map((item) => ({ label: item.name, value: String(item.id) })));
 
 const difficultyOptions = Array.from({ length: 10 }, (_, index) => ({
     label: `难度 ${index + 1}`,
@@ -89,20 +80,15 @@ const rankToKey: Record<string, string> = {
     acceptcnt: 'accept_count',
     submitcnt: 'submit_count',
 };
-const keyToRank: Record<string, string> = {
-    id: 'pid',
-    name: 'name',
-    filename: 'filename',
-    time_limit: 'timelimit',
-    difficulty: 'difficulty',
-    plugin: 'plugin',
-    accept_count: 'acceptcnt',
-    submit_count: 'submitcnt',
-};
+const keyToRank: Record<string, string> = Object.fromEntries(
+    Object.entries(rankToKey).map(([rank, key]) => [key, rank]),
+);
 
 const sortKey = computed(() => (props.filters.rank ? (rankToKey[props.filters.rank] ?? 'id') : 'id'));
 const sortDirection = computed<'asc' | 'desc'>(() => (props.filters.order === 'desc' ? 'desc' : 'asc'));
-const hasFilters = computed(() => Boolean(props.filters.key || props.filters.diff || props.filters.caid || category.value));
+const hasFilters = computed(() =>
+    Boolean(props.filters.key || props.filters.diff || props.filters.caid || category.value),
+);
 
 const pluginNames = ['评测插件', '简单对比', '逐字节对比', '答案 + 插件', '答案 + 对比'];
 const pluginShort = ['插件', '简单', '逐字节', '答案 + 插件', '答案 + 对比'];
@@ -159,7 +145,9 @@ function onSort(payload: { key: string; direction: 'asc' | 'desc' }) {
             <template #meta>
                 <p v-if="problems.total !== undefined" class="tnum mt-1 text-xs text-muted">
                     共 {{ problems.total }} 道题
-                    <template v-if="problems.from && problems.to">· 当前 {{ problems.from }}–{{ problems.to }}</template>
+                    <template v-if="problems.from && problems.to"
+                        >· 当前 {{ problems.from }}–{{ problems.to }}</template
+                    >
                 </p>
             </template>
             <template #actions>
@@ -178,7 +166,12 @@ function onSort(payload: { key: string; direction: 'asc' | 'desc' }) {
             </template>
         </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3" role="search" aria-label="筛选题目" @submit.prevent="search()">
+        <form
+            class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3"
+            role="search"
+            aria-label="筛选题目"
+            @submit.prevent="search()"
+        >
             <Field label="难度" class="min-w-0 w-full sm:w-36">
                 <Select v-model="difficulty" name="diff" placeholder="全部难度" :options="difficultyOptions" />
             </Field>
@@ -189,7 +182,9 @@ function onSort(payload: { key: string; direction: 'asc' | 'desc' }) {
                 <Input v-model="keyword" name="key" type="search" placeholder="PID / 标题 / 文件名" />
             </Field>
             <Button type="submit" variant="secondary" icon="filter" class="self-end">检索</Button>
-            <Button v-if="hasFilters" type="button" variant="ghost" icon="refresh" class="self-end" @click="reset">重置</Button>
+            <Button v-if="hasFilters" type="button" variant="ghost" icon="refresh" class="self-end" @click="reset"
+                >重置</Button
+            >
         </form>
 
         <DataTable

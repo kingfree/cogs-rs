@@ -1,0 +1,71 @@
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    linux:
+        name: Linux binary
+        runs-on: ubuntu-latest
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            # Override .cargo/config.toml's shared local build-dir for rust-cache...
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build assets
+              run: bun run build
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  cache-on-failure: true
+
+            - name: Build the release binary
+              run: cargo build --release --locked
+
+            - name: Check the binary links
+              run: |
+                  set -euo pipefail
+                  ldd target/release/cogs | tee /dev/stderr | (! grep -q 'not found')
+
+            - name: Package
+              run: |
+                  set -euo pipefail
+                  name="cogs-${{ github.ref_name }}-linux-x86_64"
+                  mkdir -p "dist/$name/resources/views" \
+                           "dist/$name/storage/app/problems" \
+                           "dist/$name/storage/app/private/source" \
+                           "dist/$name/storage/app/private/judge" \
+                           "dist/$name/storage/logs"
+                  cp target/release/cogs README.md LICENSE.md .env.example "dist/$name/"
+                  cp resources/views/app.html "dist/$name/resources/views/"
+                  cp -r public "dist/$name/public"
+                  tar -C dist -czf "dist/$name.tar.gz" "$name"
+                  (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+                  ls -lh dist
+
+            - name: Publish the release
+              if: startsWith(github.ref, 'refs/tags/')
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh release create "${{ github.ref_name }}" dist/*.tar.gz dist/*.sha256 --title "${{ github.ref_name }}" --generate-notes

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Form, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Form } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
@@ -12,6 +12,7 @@ import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
 import Select from '../../components/ui/Select.vue';
+import { useConfirmDelete } from '../../lib/dialog';
 
 type PrivilegeUser = { id: number; name: string; username: string };
 type PrivilegeRow = { id: number; privilege: number; enabled: boolean; user?: PrivilegeUser | null };
@@ -49,44 +50,24 @@ const columns = [
     { key: 'actions', label: '操作', align: 'right' as const, width: '96px' },
 ];
 
-const pending = ref<PrivilegeRow | null>(null);
-const deleting = ref(false);
-
-const confirmOpen = computed({
-    get: () => pending.value !== null,
-    set: (open: boolean) => {
-        if (!open) pending.value = null;
-    },
-});
+const {
+    pending,
+    deleting,
+    open: confirmOpen,
+    confirm: confirmDelete,
+} = useConfirmDelete<PrivilegeRow>((row) => '/admin/privileges/' + row.id + '/delete');
 
 const confirmDescription = computed(() => {
     const row = pending.value;
     if (!row) return '';
-    return '确定删除 ' + displayName(row.user) + ' 的「' + privilegeName(row.privilege) + '」吗？删除后该用户立即失去这项能力。';
-});
-
-function askDelete(row: PrivilegeRow) {
-    pending.value = row;
-}
-
-function confirmDelete() {
-    const row = pending.value;
-    if (!row) return;
-    deleting.value = true;
-    router.post(
-        '/admin/privileges/' + row.id + '/delete',
-        {},
-        {
-            preserveScroll: true,
-            onFinish: () => {
-                deleting.value = false;
-            },
-            onSuccess: () => {
-                pending.value = null;
-            },
-        },
+    return (
+        '确定删除 ' +
+        displayName(row.user) +
+        ' 的「' +
+        privilegeName(row.privilege) +
+        '」吗？删除后该用户立即失去这项能力。'
     );
-}
+});
 </script>
 
 <template>
@@ -151,7 +132,7 @@ function confirmDelete() {
                             size="sm"
                             icon="x-circle"
                             :aria-label="'删除 ' + displayName(row.user) + ' 的 ' + privilegeName(row.privilege)"
-                            @click="askDelete(row)"
+                            @click="pending = row"
                         >
                             删除
                         </Button>

@@ -104,7 +104,12 @@ function downloadUrl(name: string) {
                 class="max-w-xl space-y-3"
                 v-slot="{ errors, processing }"
             >
-                <Field label="数据文件" id="testdata-file" :error="errors.file" hint="单个文件上传，文件名决定测试点编号。">
+                <Field
+                    label="数据文件"
+                    id="testdata-file"
+                    :error="errors.file"
+                    hint="单个文件上传，文件名决定测试点编号。"
+                >
                     <input
                         id="testdata-file"
                         type="file"

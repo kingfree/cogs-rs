@@ -50,7 +50,11 @@ const body = ref(props.page?.body ?? '');
 
             <Card title="访问控制" description="控制谁能阅读这个页面。">
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <Field label="阅读权限" :error="errors.read_force" hint="用户 read_force 不低于该值才可阅读，0 表示公开。">
+                    <Field
+                        label="阅读权限"
+                        :error="errors.read_force"
+                        hint="用户 read_force 不低于该值才可阅读，0 表示公开。"
+                    >
                         <Input v-model="readForce" name="read_force" type="number" min="0" />
                     </Field>
                     <Field label="开放分组 ID" :error="errors.group_id" hint="0 表示不限制；仅对应分组成员可访问。">

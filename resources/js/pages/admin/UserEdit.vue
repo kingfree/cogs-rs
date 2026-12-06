@@ -5,6 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import Alert from '../../components/ui/Alert.vue';
 import Button from '../../components/ui/Button.vue';
 import Card from '../../components/ui/Card.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
@@ -32,7 +33,10 @@ const groupOptions = props.groups.map((group) => ({ label: group.name, value: St
 
 <template>
     <AppLayout>
-        <PageHeader :title="`编辑用户 ${user.username}`" description="UID 与用户名不可更改；重置密码会把密码改为调试口令 cogs。">
+        <PageHeader
+            :title="`编辑用户 ${user.username}`"
+            description="UID 与用户名不可更改；重置密码会把密码改为调试口令 cogs。"
+        >
             <template #actions>
                 <Link :href="`/users/${user.id}`" class="btn btn-secondary">返回用户</Link>
             </template>
@@ -73,13 +77,12 @@ const groupOptions = props.groups.map((group) => ({ label: group.name, value: St
 
             <Card title="账号信息" padding="sm">
                 <dl class="space-y-2 text-sm">
-                    <div class="flex justify-between"><dt class="text-muted">UID</dt><dd>{{ user.id }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-muted">用户名</dt><dd>{{ user.username }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-muted">管理员</dt><dd>{{ user.is_admin ? '是' : '否' }}</dd></div>
-                    <div v-if="user.registered_at" class="flex justify-between">
-                        <dt class="text-muted">注册时间</dt>
-                        <dd>{{ new Date(user.registered_at * 1000).toLocaleDateString() }}</dd>
-                    </div>
+                    <DescRow label="UID" row-class="flex justify-between">{{ user.id }}</DescRow>
+                    <DescRow label="用户名" row-class="flex justify-between">{{ user.username }}</DescRow>
+                    <DescRow label="管理员" row-class="flex justify-between">{{ user.is_admin ? '是' : '否' }}</DescRow>
+                    <DescRow v-if="user.registered_at" label="注册时间" row-class="flex justify-between">{{
+                        new Date(user.registered_at * 1000).toLocaleDateString()
+                    }}</DescRow>
                 </dl>
                 <Alert class="mt-4" variant="warn" title="删除用户">
                     删除后其提交与评论会保留为历史记录（作者显示为空）。

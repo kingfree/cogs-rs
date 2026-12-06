@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::models::{User, UserGroup};
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    deny(&user, crate::support::PRI_GROUP).await?;
+    crate::support::require(&user, crate::support::PRI_GROUP).await?;
     let groups = UserGroup::query().order_by(UserGroup::id.asc()).get().await?;
     Ok(inertia::render("admin/Groups", props! { groups }))
 }
@@ -27,7 +27,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<GroupForm>,
 ) -> laravel::Result<Redirect> {
-    deny(&user, crate::support::PRI_GROUP).await?;
+    crate::support::require(&user, crate::support::PRI_GROUP).await?;
     create!(UserGroup {
         name: &form.name,
         memo: form.memo.as_deref(),
@@ -43,7 +43,7 @@ pub async fn update(
     mut group: UserGroup,
     Valid(form): Valid<GroupForm>,
 ) -> laravel::Result<Redirect> {
-    deny(&user, crate::support::PRI_GROUP).await?;
+    crate::support::require(&user, crate::support::PRI_GROUP).await?;
     laravel::model::update!(group {
         name: &form.name,
         memo: form.memo.as_deref(),
@@ -67,7 +67,7 @@ pub async fn assign(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<AssignGroup>,
 ) -> laravel::Result<Redirect> {
-    deny(&user, crate::support::PRI_GROUP).await?;
+    crate::support::require(&user, crate::support::PRI_GROUP).await?;
     let Some(mut target) = User::find(form.user_id).await? else {
         laravel::validation::invalid!(user_id => "用户不存在。");
     };
@@ -77,11 +77,4 @@ pub async fn assign(
     .await?;
     inertia::flash("toast", "已调整用户分组。")?;
     Ok(Redirect::to("/admin/groups"))
-}
-
-async fn deny(user: &User, need: i32) -> laravel::Result<()> {
-    if !crate::support::can(user, need).await? {
-        laravel::abort!(403);
-    }
-    Ok(())
 }

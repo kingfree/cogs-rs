@@ -23,10 +23,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
         .order_by(CmsPage::id.desc())
         .paginate(support::page_size(&settings))
         .await?;
-    let can_edit = match &user {
-        Some(current) => support::can(current, support::PRI_EDIT_PAGE).await?,
-        None => false,
-    };
+    let can_edit = support::can_opt(user.as_ref(), support::PRI_EDIT_PAGE).await?;
 
     Ok(inertia::render(
         "pages/Index",
@@ -53,10 +50,7 @@ pub async fn show(auth: Auth<User>, page: CmsPage) -> laravel::Result<Page> {
         .order_by(Comment::id.asc())
         .get()
         .await?;
-    let can_edit = match &user {
-        Some(current) => support::can(current, support::PRI_EDIT_PAGE).await?,
-        None => false,
-    };
+    let can_edit = support::can_opt(user.as_ref(), support::PRI_EDIT_PAGE).await?;
     Ok(inertia::render(
         "pages/Show",
         props! { page, comments, canComment => user.is_some(), canEdit => can_edit },
@@ -64,16 +58,12 @@ pub async fn show(auth: Auth<User>, page: CmsPage) -> laravel::Result<Page> {
 }
 
 pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_PAGE).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PAGE).await?;
     Ok(inertia::render("pages/Edit", props! { page => None::<CmsPage> }))
 }
 
 pub async fn edit(Authenticated(user): Authenticated<User>, page: CmsPage) -> laravel::Result<Page> {
-    if !support::can(&user, support::PRI_EDIT_PAGE).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PAGE).await?;
     Ok(inertia::render("pages/Edit", props! { page => Some(page) }))
 }
 
@@ -94,9 +84,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<PageForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_PAGE).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PAGE).await?;
     let now = support::unix_now() as i32;
     let page = laravel::model::create!(CmsPage {
         user_id: user.id,
@@ -116,9 +104,7 @@ pub async fn update(
     mut page: CmsPage,
     Valid(form): Valid<PageForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&user, support::PRI_EDIT_PAGE).await? {
-        laravel::abort!(403);
-    }
+    support::require(&user, support::PRI_EDIT_PAGE).await?;
     laravel::model::update!(page {
         title: &form.title,
         body: &form.body,

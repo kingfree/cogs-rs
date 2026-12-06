@@ -14,11 +14,7 @@ const xml = ref('');
 
 <template>
     <AppLayout>
-        <PageHeader
-            title="导入题目 XML"
-            description="上传文件或直接粘贴 XML，一次可导入多道题目。"
-            eyebrow="导入"
-        >
+        <PageHeader title="导入题目 XML" description="上传文件或直接粘贴 XML，一次可导入多道题目。" eyebrow="导入">
             <template #actions>
                 <Link href="/problems" class="btn btn-ghost">返回题库</Link>
             </template>
@@ -66,8 +62,10 @@ const xml = ref('');
 
             <Alert variant="info" title="可导入的字段">
                 每个 <code>&lt;problem&gt;</code> 可包含 <code>name</code>、<code>filename</code>、
-                <code>timelimit</code>、<code>memorylimit</code>、<code>difficulty</code>、
-                <code>plugin</code>、<code>readforce</code> 与 <code>detail</code>；缺少 filename 时会自动生成。
+                <code>timelimit</code>、<code>memorylimit</code>、<code>difficulty</code>、 <code>plugin</code>、<code
+                    >readforce</code
+                >
+                与 <code>detail</code>；缺少 filename 时会自动生成。
             </Alert>
 
             <div class="flex flex-wrap items-center gap-2">

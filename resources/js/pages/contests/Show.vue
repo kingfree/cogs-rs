@@ -8,6 +8,7 @@ import Button from '../../components/ui/Button.vue';
 import Card from '../../components/ui/Card.vue';
 import CodeEditor from '../../components/CodeEditor.vue';
 import DataTable from '../../components/ui/DataTable.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Field from '../../components/ui/Field.vue';
 import MarkdownView from '../../components/MarkdownView.vue';
@@ -162,9 +163,7 @@ const rankColumns = computed(() => [
 ]);
 
 /* 动态列靠显式槽名渲染：先把槽名算出来，模板里用 #[slot.name] 绑定。 */
-const cellSlots = computed(() =>
-    props.problems.map((problem) => ({ id: problem.id, name: 'cell-p' + problem.id })),
-);
+const cellSlots = computed(() => props.problems.map((problem) => ({ id: problem.id, name: 'cell-p' + problem.id })));
 
 function rankKey(row: RankRow) {
     return String(row.user.id);
@@ -192,9 +191,8 @@ function setLanguage(problemId: number, value: string) {
 
 function editorLanguage(problemId: number) {
     return (
-        ({ 0: 'pascal', 1: 'c', 2: 'cpp', 4: 'python' } as Record<string, string>)[
-            language[problemId] ?? '2'
-        ] ?? 'plaintext'
+        ({ 0: 'pascal', 1: 'c', 2: 'cpp', 4: 'python' } as Record<string, string>)[language[problemId] ?? '2'] ??
+        'plaintext'
     );
 }
 
@@ -259,7 +257,9 @@ function panelOf(problemId: number) {
                                 </Link>
                                 <p class="mt-0.5 text-xs text-faint"><code>{{ problem.filename }}</code>.in / .out</p>
                             </div>
-                            <Badge v-if="ownScore(problem.id) !== null" variant="accent">我的 {{ ownScore(problem.id) }} 分</Badge>
+                            <Badge v-if="ownScore(problem.id) !== null" variant="accent"
+                                >我的 {{ ownScore(problem.id) }} 分</Badge
+                            >
                             <span v-else-if="!showScore && running" class="text-xs text-faint">未提交</span>
                         </li>
                     </ul>
@@ -272,7 +272,11 @@ function panelOf(problemId: number) {
                     />
                 </Card>
 
-                <Card v-if="!hidden && canSubmit && problems.length" title="比赛提交" description="提交会同时写入 compscore 与本场成绩。">
+                <Card
+                    v-if="!hidden && canSubmit && problems.length"
+                    title="比赛提交"
+                    description="提交会同时写入 compscore 与本场成绩。"
+                >
                     <Tabs v-model="submitTab" :tabs="submitTabs" aria-label="选择要提交的题目">
                         <template v-for="problem in problems" :key="problem.id" #[panelOf(problem.id)]>
                             <Form
@@ -297,7 +301,11 @@ function panelOf(problemId: number) {
                                         @update:model-value="setLanguage(problem.id, $event)"
                                     />
                                 </Field>
-                                <Field label="源代码" hint="支持直接粘贴代码；提交后由评测机编译运行。" :error="errors.source">
+                                <Field
+                                    label="源代码"
+                                    hint="支持直接粘贴代码；提交后由评测机编译运行。"
+                                    :error="errors.source"
+                                >
                                     <CodeEditor
                                         v-model="source[problem.id]"
                                         name="source"
@@ -327,7 +335,9 @@ function panelOf(problemId: number) {
                         </Button>
                     </div>
                     <p v-if="truncated" class="text-xs text-muted">
-                        当前显示前 {{ visibleRank.length }} 名，共 {{ rank.length }} 名{{ expanded ? '（已展开全部）' : '；点右上角可展开' }}。
+                        当前显示前 {{ visibleRank.length }} 名，共 {{ rank.length }} 名{{
+                            expanded ? '（已展开全部）' : '；点右上角可展开'
+                        }}。
                     </p>
                     <DataTable
                         :columns="rankColumns"
@@ -389,7 +399,11 @@ function panelOf(problemId: number) {
                             compact
                             icon="terminal"
                             title="你还没有比赛成绩"
-                            :description="canSubmit ? '在「比赛提交」里提交代码，成绩会实时写入本场记录。' : '比赛开始后即可提交代码。'"
+                            :description="
+                                canSubmit
+                                    ? '在「比赛提交」里提交代码，成绩会实时写入本场记录。'
+                                    : '比赛开始后即可提交代码。'
+                            "
                         />
                     </div>
                 </Card>
@@ -398,26 +412,13 @@ function panelOf(problemId: number) {
             <aside class="space-y-4">
                 <Card title="比赛信息" padding="sm">
                     <dl class="space-y-2 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">状态</dt>
-                            <dd><Badge :variant="statusVariant()" dot>{{ statusLabels[status] ?? status }}</Badge></dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">场次</dt>
-                            <dd class="tnum">#{{ round.id }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">开始</dt>
-                            <dd class="tnum text-right text-xs">{{ when(round.start_time) }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">结束</dt>
-                            <dd class="tnum text-right text-xs">{{ when(round.end_time) }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">成绩</dt>
-                            <dd>{{ showScore ? '已公布' : '赛后公布' }}</dd>
-                        </div>
+                        <DescRow label="状态">
+                            <Badge :variant="statusVariant()" dot>{{ statusLabels[status] ?? status }}</Badge>
+                        </DescRow>
+                        <DescRow label="场次" dd-class="tnum">#{{ round.id }}</DescRow>
+                        <DescRow label="开始" dd-class="tnum text-right text-xs">{{ when(round.start_time) }}</DescRow>
+                        <DescRow label="结束" dd-class="tnum text-right text-xs">{{ when(round.end_time) }}</DescRow>
+                        <DescRow label="成绩">{{ showScore ? '已公布' : '赛后公布' }}</DescRow>
                     </dl>
                 </Card>
 

@@ -20,7 +20,9 @@ defineProps<{
         <div class="mx-auto w-full max-w-[420px] py-10">
             <PageHeader
                 title="找回密码"
-                :description="step === 'answer' ? '第二步：回答提示问题并设置新密码。' : '第一步：输入用户名查询提示问题。'"
+                :description="
+                    step === 'answer' ? '第二步：回答提示问题并设置新密码。' : '第一步：输入用户名查询提示问题。'
+                "
                 :eyebrow="step === 'answer' ? '找回密码 · 2 / 2' : '找回密码 · 1 / 2'"
             />
 
@@ -38,13 +40,7 @@ defineProps<{
                     <Button type="submit" variant="primary" block :loading="processing">下一步</Button>
                 </Form>
 
-                <Form
-                    v-else
-                    action="/password/reset"
-                    method="post"
-                    class="space-y-4"
-                    v-slot="{ errors, processing }"
-                >
+                <Form v-else action="/password/reset" method="post" class="space-y-4" v-slot="{ errors, processing }">
                     <input type="hidden" name="username" :value="username" />
                     <Alert variant="info" title="提示问题">
                         <p>{{ question }}</p>

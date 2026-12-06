@@ -37,25 +37,21 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<UserFilters>) -> lara
                 query.filter(User::username.contains(key) | User::name.contains(key) | User::real_name.contains(key));
         }
     }
-    let desc = filters.order.as_deref() == Some("desc");
-    query = match filters.rank.as_deref() {
-        Some("uid") if desc => query.order_by(User::id.desc()),
-        Some("uid") => query.order_by(User::id.asc()),
-        Some("nickname") if desc => query.order_by(User::name.desc()),
-        Some("nickname") => query.order_by(User::name.asc()),
-        Some("accepted") if desc => query.order_by(User::accepted.desc()),
-        Some("accepted") => query.order_by(User::accepted.asc()),
-        Some("readforce") if desc => query.order_by(User::read_force.desc()),
-        Some("readforce") => query.order_by(User::read_force.asc()),
-        _ if desc => query.order_by(User::grade.desc()),
-        _ => query.order_by(User::grade.asc()),
+    let column = match filters.rank.as_deref() {
+        Some("uid") => "id",
+        Some("nickname") => "name",
+        Some("accepted") => "accepted",
+        Some("readforce") => "read_force",
+        _ => "grade",
+    };
+    query = if filters.order.as_deref() == Some("desc") {
+        query.order_by(laravel::db::col(column).desc())
+    } else {
+        query.order_by(laravel::db::col(column).asc())
     };
     let users = query.paginate(support::page_size(&settings)).await?;
     let groups = UserGroup::query().order_by(UserGroup::id.asc()).get().await?;
-    let can_view_user = match &viewer {
-        Some(user) => support::can(user, support::PRI_VIEW_USER).await?,
-        None => false,
-    };
+    let can_view_user = support::can_opt(viewer.as_ref(), support::PRI_VIEW_USER).await?;
 
     Ok(inertia::render(
         "users/Index",
@@ -97,14 +93,8 @@ pub async fn show(auth: Auth<User>, user: User) -> laravel::Result<Page> {
         .await?;
     let is_self = viewer.as_ref().is_some_and(|current| current.id == user.id);
 
-    let can_edit_user = match &viewer {
-        Some(current) => support::can(current, support::PRI_EDIT_USER).await?,
-        None => false,
-    };
-    let can_view_user = match &viewer {
-        Some(current) => is_self || support::can(current, support::PRI_VIEW_USER).await?,
-        None => false,
-    };
+    let can_edit_user = support::can_opt(viewer.as_ref(), support::PRI_EDIT_USER).await?;
+    let can_view_user = is_self || support::can_opt(viewer.as_ref(), support::PRI_VIEW_USER).await?;
 
     Ok(inertia::render(
         "users/Show",
@@ -200,9 +190,7 @@ pub async fn login_logs(auth: Auth<User>, Query(filters): Query<LoginLogFilters>
     ))
 }
 pub async fn admin_edit(Authenticated(viewer): Authenticated<User>, user: User) -> laravel::Result<Page> {
-    if !support::can(&viewer, support::PRI_EDIT_USER).await? {
-        laravel::abort!(403);
-    }
+    support::require(&viewer, support::PRI_EDIT_USER).await?;
     let groups = UserGroup::query().order_by(UserGroup::id.asc()).get().await?;
     Ok(inertia::render("admin/UserEdit", props! { user, groups }))
 }
@@ -231,9 +219,7 @@ pub async fn admin_update(
     mut user: User,
     Valid(form): Valid<AdminUserForm>,
 ) -> laravel::Result<Redirect> {
-    if !support::can(&viewer, support::PRI_EDIT_USER).await? {
-        laravel::abort!(403);
-    }
+    support::require(&viewer, support::PRI_EDIT_USER).await?;
     if form.email.to_lowercase() != user.email.to_lowercase()
         && User::query()
             .filter(User::email.eq(&form.email) & User::id.ne(user.id))
@@ -263,9 +249,7 @@ pub async fn admin_update(
 }
 
 pub async fn admin_destroy(Authenticated(viewer): Authenticated<User>, user: User) -> laravel::Result<Redirect> {
-    if !support::can(&viewer, support::PRI_EDIT_USER).await? {
-        laravel::abort!(403);
-    }
+    support::require(&viewer, support::PRI_EDIT_USER).await?;
     if user.id == viewer.id {
         laravel::validation::invalid!(user => "不能删除当前登录账号。");
     }

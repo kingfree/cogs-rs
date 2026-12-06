@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, router } from '@inertiajs/vue3';
+import { Form } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import Badge from '../../components/ui/Badge.vue';
@@ -10,6 +10,8 @@ import Dialog from '../../components/ui/Dialog.vue';
 import Field from '../../components/ui/Field.vue';
 import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
+import { useConfirmDelete, useDialogModel } from '../../lib/dialog';
+import { filterRows } from '../../lib/text';
 
 type CategoryRow = { id: number; name: string; memo?: string | null };
 
@@ -17,16 +19,7 @@ const props = defineProps<{ categories: CategoryRow[] }>();
 
 const keyword = ref('');
 
-const filtered = computed(() => {
-    const query = keyword.value.trim().toLowerCase();
-    if (!query) return props.categories;
-    return props.categories.filter(
-        (category) =>
-            category.name.toLowerCase().includes(query) ||
-            (category.memo ?? '').toLowerCase().includes(query) ||
-            String(category.id).includes(query),
-    );
-});
+const filtered = computed(() => filterRows(props.categories, keyword.value, (row) => [row.name, row.memo, row.id]));
 
 const columns = [
     { key: 'id', label: 'ID', width: '80px' },
@@ -35,56 +28,17 @@ const columns = [
     { key: 'actions', label: '操作', align: 'right' as const, width: '160px' },
 ];
 
-const editing = ref<CategoryRow | null>(null);
-const editOpen = computed({
-    get: () => editing.value !== null,
-    set: (open: boolean) => {
-        if (!open) editing.value = null;
-    },
-});
-
-function openEdit(category: CategoryRow) {
-    editing.value = category;
-}
-
-const pending = ref<CategoryRow | null>(null);
-const deleting = ref(false);
-
-const confirmOpen = computed({
-    get: () => pending.value !== null,
-    set: (open: boolean) => {
-        if (!open) pending.value = null;
-    },
-});
+const { current: editing, open: editOpen } = useDialogModel<CategoryRow>();
+const {
+    pending,
+    deleting,
+    open: confirmOpen,
+    confirm: confirmDelete,
+} = useConfirmDelete<CategoryRow>((category) => '/admin/categories/' + category.id + '/delete');
 
 const confirmDescription = computed(() =>
-    pending.value
-        ? '确定删除分类「' + pending.value.name + '」吗？已打上该分类的题目不会再显示这个标签。'
-        : '',
+    pending.value ? '确定删除分类「' + pending.value.name + '」吗？已打上该分类的题目不会再显示这个标签。' : '',
 );
-
-function askDelete(category: CategoryRow) {
-    pending.value = category;
-}
-
-function confirmDelete() {
-    const category = pending.value;
-    if (!category) return;
-    deleting.value = true;
-    router.post(
-        '/admin/categories/' + category.id + '/delete',
-        {},
-        {
-            preserveScroll: true,
-            onFinish: () => {
-                deleting.value = false;
-            },
-            onSuccess: () => {
-                pending.value = null;
-            },
-        },
-    );
-}
 </script>
 
 <template>
@@ -126,8 +80,8 @@ function confirmDelete() {
                 </template>
                 <template #cell-actions="{ row }">
                     <div class="flex flex-wrap justify-end gap-1">
-                        <Button variant="ghost" size="sm" @click="openEdit(row)">编辑</Button>
-                        <Button variant="ghost" size="sm" @click="askDelete(row)">删除</Button>
+                        <Button variant="ghost" size="sm" @click="editing = row">编辑</Button>
+                        <Button variant="ghost" size="sm" @click="pending = row">删除</Button>
                     </div>
                 </template>
             </DataTable>

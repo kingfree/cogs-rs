@@ -6,6 +6,7 @@ import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Card from '../../components/ui/Card.vue';
 import DataTable from '../../components/ui/DataTable.vue';
+import DescRow from '../../components/ui/DescRow.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Gravatar from '../../components/Gravatar.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
@@ -63,9 +64,7 @@ const rate = computed(() => {
 /* AC 数量可能上百：默认只铺前 60 个，展开是用户主动行为。 */
 const solvedExpanded = ref(false);
 const solvedLimit = 60;
-const visibleSolved = computed(() =>
-    solvedExpanded.value ? props.solved : props.solved.slice(0, solvedLimit),
-);
+const visibleSolved = computed(() => (solvedExpanded.value ? props.solved : props.solved.slice(0, solvedLimit)));
 
 const registeredAt = computed(() =>
     props.user.registered_at ? new Date(props.user.registered_at * 1000).toLocaleDateString() : '',
@@ -107,7 +106,9 @@ const contestColumns = [
             </template>
             <template #actions>
                 <Link v-if="isSelf" href="/settings" class="btn btn-secondary">账号设置</Link>
-                <Link v-if="canEditUser" :href="'/admin/users/' + user.id + '/edit'" class="btn btn-primary">编辑用户</Link>
+                <Link v-if="canEditUser" :href="'/admin/users/' + user.id + '/edit'" class="btn btn-primary"
+                    >编辑用户</Link
+                >
             </template>
         </PageHeader>
 
@@ -122,7 +123,10 @@ const contestColumns = [
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div class="space-y-6">
                 <Card title="个人介绍">
-                    <pre v-if="user.memo" class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-ink">{{ user.memo }}</pre>
+                    <pre
+                        v-if="user.memo"
+                        class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-ink"
+                        >{{ user.memo }}</pre>
                     <p v-else class="text-sm text-muted">这个用户还没有填写个人介绍。</p>
                 </Card>
 
@@ -159,7 +163,11 @@ const contestColumns = [
                     <div class="min-w-0">
                         <h2 class="text-sm font-semibold text-ink">比赛成绩</h2>
                         <p class="text-xs text-muted">
-                            {{ contestScores.length ? '最近 ' + contestScores.length + ' 条 compscore 记录' : '还没有比赛成绩记录' }}
+                            {{
+                                contestScores.length
+                                    ? '最近 ' + contestScores.length + ' 条 compscore 记录'
+                                    : '还没有比赛成绩记录'
+                            }}
                         </p>
                     </div>
                     <DataTable
@@ -205,10 +213,16 @@ const contestColumns = [
                         caption="最近提交"
                     >
                         <template #cell-id="{ row }">
-                            <Link :href="'/submissions/' + row.id" class="tnum text-accent hover:underline">{{ row.id }}</Link>
+                            <Link :href="'/submissions/' + row.id" class="tnum text-accent hover:underline">{{
+                                row.id
+                            }}</Link>
                         </template>
                         <template #cell-problem="{ row }">
-                            <Link v-if="row.problem" :href="'/problems/' + row.problem.id" class="text-ink hover:text-accent">
+                            <Link
+                                v-if="row.problem"
+                                :href="'/problems/' + row.problem.id"
+                                class="text-ink hover:text-accent"
+                            >
                                 <span class="tnum text-faint">P{{ row.problem.id }}</span>
                                 {{ row.problem.name }}
                             </Link>
@@ -232,53 +246,29 @@ const contestColumns = [
             <aside class="space-y-4">
                 <Card title="统计" padding="sm">
                     <dl class="space-y-2 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">积分</dt>
-                            <dd class="tnum font-medium">{{ user.grade }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">通过</dt>
-                            <dd class="tnum">{{ user.accepted }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">提交</dt>
-                            <dd class="tnum">{{ user.submitted }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">通过率</dt>
-                            <dd class="tnum">{{ rate }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">已解决</dt>
-                            <dd class="tnum">{{ solved.length }}</dd>
-                        </div>
+                        <DescRow label="积分" dd-class="tnum font-medium">{{ user.grade }}</DescRow>
+                        <DescRow label="通过" dd-class="tnum">{{ user.accepted }}</DescRow>
+                        <DescRow label="提交" dd-class="tnum">{{ user.submitted }}</DescRow>
+                        <DescRow label="通过率" dd-class="tnum">{{ rate }}</DescRow>
+                        <DescRow label="已解决" dd-class="tnum">{{ solved.length }}</DescRow>
                     </dl>
                 </Card>
 
                 <Card title="账号信息" padding="sm">
                     <dl class="space-y-2 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">UID</dt>
-                            <dd class="tnum">{{ user.id }}</dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">用户名</dt>
-                            <dd class="truncate">@{{ user.username }}</dd>
-                        </div>
-                        <div v-if="registeredAt" class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">注册时间</dt>
-                            <dd class="tnum text-xs">{{ registeredAt }}</dd>
-                        </div>
-                        <div v-if="canViewUser" class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">真实姓名</dt>
-                            <dd class="truncate">{{ user.real_name || '未填写' }}</dd>
-                        </div>
-                        <div v-if="canViewUser" class="flex items-center justify-between gap-3">
-                            <dt class="text-muted">邮箱</dt>
-                            <dd class="truncate text-xs">{{ user.email }}</dd>
-                        </div>
+                        <DescRow label="UID" dd-class="tnum">{{ user.id }}</DescRow>
+                        <DescRow label="用户名" dd-class="truncate">@{{ user.username }}</DescRow>
+                        <DescRow v-if="registeredAt" label="注册时间" dd-class="tnum text-xs">{{
+                            registeredAt
+                        }}</DescRow>
+                        <DescRow v-if="canViewUser" label="真实姓名" dd-class="truncate">{{
+                            user.real_name || '未填写'
+                        }}</DescRow>
+                        <DescRow v-if="canViewUser" label="邮箱" dd-class="truncate text-xs">{{ user.email }}</DescRow>
                     </dl>
-                    <p v-if="!canViewUser" class="mt-3 text-xs text-faint">真实姓名与邮箱需要用户查看权限；当前只展示公开资料。</p>
+                    <p v-if="!canViewUser" class="mt-3 text-xs text-faint">
+                        真实姓名与邮箱需要用户查看权限；当前只展示公开资料。
+                    </p>
                 </Card>
             </aside>
         </div>

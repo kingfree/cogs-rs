@@ -10,6 +10,7 @@ import Input from '../../components/ui/Input.vue';
 import MarkdownView from '../../components/MarkdownView.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
+import { formatTime, userLabel } from '../../lib/text';
 
 type CommentRow = {
     id: number;
@@ -35,20 +36,10 @@ const pid = ref(props.filters.pid == null ? '' : String(props.filters.pid));
 const uid = ref(props.filters.uid == null ? '' : String(props.filters.uid));
 const keyword = ref(props.filters.key ?? '');
 
-function userLabel(user?: { name: string; username: string } | null) {
-    return user?.name || user?.username || '已注销用户';
-}
-
-function when(ts: number) {
-    if (!ts) return '—';
-    return new Date(ts * 1000).toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-}
+const when = (ts: number) =>
+    ts
+        ? formatTime(ts, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '—';
 
 function search() {
     const params: Record<string, string> = {};
@@ -65,12 +56,19 @@ function search() {
             <template #meta>
                 <p v-if="comments.total !== undefined" class="tnum mt-1 text-xs text-muted">
                     共 {{ comments.total }} 条评论
-                    <template v-if="comments.from && comments.to">· 当前 {{ comments.from }}–{{ comments.to }}</template>
+                    <template v-if="comments.from && comments.to"
+                        >· 当前 {{ comments.from }}–{{ comments.to }}</template
+                    >
                 </p>
             </template>
         </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3" role="search" aria-label="筛选评论" @submit.prevent="search()">
+        <form
+            class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3"
+            role="search"
+            aria-label="筛选评论"
+            @submit.prevent="search()"
+        >
             <Field label="题目 PID" class="min-w-0 w-full sm:w-32">
                 <Input v-model="pid" name="pid" inputmode="numeric" placeholder="PID" />
             </Field>
@@ -105,11 +103,7 @@ function search() {
                     <MarkdownView :source="comment.detail || ''" class="mt-2" />
                 </article>
             </div>
-            <EmptyState
-                v-else
-                title="没有匹配的评论"
-                description="调整 PID、UID 或关键词后再试。"
-            />
+            <EmptyState v-else title="没有匹配的评论" description="调整 PID、UID 或关键词后再试。" />
         </Card>
 
         <Pagination v-if="comments.links.length > 3" class="mt-4" :links="comments.links" aria-label="评论分页" />

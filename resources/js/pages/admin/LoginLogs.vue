@@ -63,7 +63,9 @@ function resetToMine() {
         <PageHeader
             title="登录记录"
             eyebrow="Admin · Login logs"
-            :description="canViewAll ? '按 UID 查看任意用户的登录记录，默认显示自己的记录。' : '当前账号只能查看自己的登录记录。'"
+            :description="
+                canViewAll ? '按 UID 查看任意用户的登录记录，默认显示自己的记录。' : '当前账号只能查看自己的登录记录。'
+            "
         >
             <template #meta>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -97,7 +99,9 @@ function resetToMine() {
                         placeholder="例如 12（留空查看自己）"
                     />
                 </Field>
-                <Button type="submit" variant="secondary" icon="search" class="self-end" :disabled="!canViewAll">检索</Button>
+                <Button type="submit" variant="secondary" icon="search" class="self-end" :disabled="!canViewAll"
+                    >检索</Button
+                >
             </form>
 
             <div>
@@ -125,7 +129,12 @@ function resetToMine() {
                         <span class="tnum text-xs">{{ when(row.logged_at) }}</span>
                     </template>
                 </DataTable>
-                <Pagination v-if="paginationLinks.length" class="mt-4" :links="paginationLinks" aria-label="登录记录分页" />
+                <Pagination
+                    v-if="paginationLinks.length"
+                    class="mt-4"
+                    :links="paginationLinks"
+                    aria-label="登录记录分页"
+                />
             </div>
         </div>
     </AppLayout>

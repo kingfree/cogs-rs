@@ -32,27 +32,6 @@ pub struct Submission {
     pub user: BelongsTo<Option<User>>,
 }
 
-impl Submission {
-    pub fn language_name(&self) -> &'static str {
-        language_name(self.language)
-    }
-
-    /// The per-point letters of this submission's result (see [`result_letters`]).
-    pub fn result_letters(&self) -> Vec<char> {
-        result_letters(self.result.as_deref().unwrap_or_default())
-    }
-
-    /// A one-line human summary of this submission's result.
-    pub fn result_summary(&self) -> String {
-        result_summary(self.result.as_deref().unwrap_or_default())
-    }
-
-    /// The human-readable per-point lines of this submission's result.
-    pub fn result_details(&self) -> Vec<&str> {
-        result_details(self.result.as_deref().unwrap_or_default())
-    }
-}
-
 pub fn language_name(language: i32) -> &'static str {
     match language {
         0 => "Pascal",

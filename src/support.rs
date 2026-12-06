@@ -72,17 +72,6 @@ pub fn difficulty_name(level: i32) -> String {
     }
 }
 
-pub fn result_summary(result: Option<&str>) -> String {
-    result
-        .unwrap_or("Pending")
-        .lines()
-        .next()
-        .unwrap_or("Pending")
-        .chars()
-        .take(40)
-        .collect()
-}
-
 pub fn safe_testdata_name(name: &str) -> Option<String> {
     let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
     if name.is_empty() || name.contains("..") {
@@ -241,41 +230,47 @@ pub async fn can(user: &User, need: i32) -> laravel::Result<bool> {
     Ok(has_privilege(user.is_admin, &codes, need))
 }
 
-pub fn privilege_catalog() -> Vec<(i32, &'static str)> {
-    vec![
-        (0, "普通用户"),
-        (1, "管理用户"),
-        (2, "超级用户"),
-        (21, "查看代码"),
-        (11, "修改题目"),
-        (12, "查看题目"),
-        (13, "查看数据"),
-        (14, "测试题目"),
-        (15, "修改页面"),
-        (16, "查看页面"),
-        (31, "查看比赛"),
-        (32, "修改比赛"),
-        (33, "拥有比赛"),
-        (51, "发表评论"),
-        (52, "管理评论"),
-        (41, "修改用户"),
-        (45, "查看用户"),
-        (43, "生成等级"),
-        (44, "分组管理"),
-        (42, "分类管理"),
-        (61, "管理评测"),
-        (72, "修改权限"),
-        (99, "参数设置"),
-    ]
+/// [`can`] for an optional viewer; a guest never holds a privilege.
+pub async fn can_opt(user: Option<&User>, need: i32) -> laravel::Result<bool> {
+    match user {
+        Some(user) => can(user, need).await,
+        None => Ok(false),
+    }
 }
 
-pub fn privilege_name(code: i32) -> &'static str {
-    privilege_catalog()
-        .into_iter()
-        .find(|(id, _)| *id == code)
-        .map(|(_, name)| name)
-        .unwrap_or("未知权限")
+/// Abort with 403 unless the user holds the privilege.
+pub async fn require(user: &User, need: i32) -> laravel::Result<()> {
+    if !can(user, need).await? {
+        laravel::abort!(403);
+    }
+    Ok(())
 }
+
+pub const PRIVILEGE_CATALOG: [(i32, &str); 23] = [
+    (0, "普通用户"),
+    (1, "管理用户"),
+    (2, "超级用户"),
+    (21, "查看代码"),
+    (11, "修改题目"),
+    (12, "查看题目"),
+    (13, "查看数据"),
+    (14, "测试题目"),
+    (15, "修改页面"),
+    (16, "查看页面"),
+    (31, "查看比赛"),
+    (32, "修改比赛"),
+    (33, "拥有比赛"),
+    (51, "发表评论"),
+    (52, "管理评论"),
+    (41, "修改用户"),
+    (45, "查看用户"),
+    (43, "生成等级"),
+    (44, "分组管理"),
+    (42, "分类管理"),
+    (61, "管理评测"),
+    (72, "修改权限"),
+    (99, "参数设置"),
+];
 
 pub fn xml_escape(text: &str) -> String {
     text.replace('&', "&amp;")

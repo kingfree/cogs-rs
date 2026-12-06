@@ -33,9 +33,7 @@ const styleOptions = [
     { label: '经典', value: 'classic' },
 ];
 
-const registeredAt = props.user.registered_at
-    ? new Date(props.user.registered_at * 1000).toLocaleString()
-    : '';
+const registeredAt = props.user.registered_at ? new Date(props.user.registered_at * 1000).toLocaleString() : '';
 </script>
 
 <template>
@@ -54,7 +52,10 @@ const registeredAt = props.user.registered_at
                 class="space-y-4"
                 v-slot="{ errors, processing }"
             >
-                <Card title="基本资料" description="昵称、邮箱与介绍的内容会公开展示；真实姓名只对有用户查看权限的人可见。">
+                <Card
+                    title="基本资料"
+                    description="昵称、邮箱与介绍的内容会公开展示；真实姓名只对有用户查看权限的人可见。"
+                >
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
                             <Gravatar :email="user.email" :size="48" />
@@ -77,8 +78,16 @@ const registeredAt = props.user.registered_at
 
                 <Card title="外观与壁纸" description="主题写回服务端账号；顶栏的日夜切换只改本机偏好。">
                     <div class="space-y-4">
-                        <Field label="主题" :error="errors.user_style" hint="蓝色与经典只替换强调色，布局和中性色保持一致。">
-                            <Select name="user_style" :model-value="user.user_style ?? 'teal'" :options="styleOptions" />
+                        <Field
+                            label="主题"
+                            :error="errors.user_style"
+                            hint="蓝色与经典只替换强调色，布局和中性色保持一致。"
+                        >
+                            <Select
+                                name="user_style"
+                                :model-value="user.user_style ?? 'teal'"
+                                :options="styleOptions"
+                            />
                         </Field>
                         <div class="space-y-1.5">
                             <label class="flex items-center gap-2 text-sm">
@@ -93,7 +102,13 @@ const registeredAt = props.user.registered_at
                             :error="errors.wallpaper_file"
                             hint="PNG / JPG / WebP / GIF；作为页面底纹，建议使用低对比度图片。"
                         >
-                            <input id="wallpaper-file" type="file" name="wallpaper_file" accept="image/*" class="input block w-full" />
+                            <input
+                                id="wallpaper-file"
+                                type="file"
+                                name="wallpaper_file"
+                                accept="image/*"
+                                class="input block w-full"
+                            />
                         </Field>
                         <div v-if="user.wallpaper" class="flex items-center gap-3">
                             <img
@@ -138,10 +153,19 @@ const registeredAt = props.user.registered_at
                         <Field label="新提示问题" :error="errors.password_tip" hint="例如：我的第一台评测机型号？">
                             <Input name="password_tip" autocomplete="off" />
                         </Field>
-                        <Field label="提示问题答案" :error="errors.password_tip_answer" hint="保存后不会明文展示，请牢记。">
+                        <Field
+                            label="提示问题答案"
+                            :error="errors.password_tip_answer"
+                            hint="保存后不会明文展示，请牢记。"
+                        >
                             <Input name="password_tip_answer" autocomplete="off" />
                         </Field>
-                        <Field label="当前密码" required :error="errors.current_password" hint="保存提示前需要验证当前密码。">
+                        <Field
+                            label="当前密码"
+                            required
+                            :error="errors.current_password"
+                            hint="保存提示前需要验证当前密码。"
+                        >
                             <Input name="current_password" type="password" required autocomplete="current-password" />
                         </Field>
                     </div>

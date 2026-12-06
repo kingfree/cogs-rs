@@ -216,8 +216,8 @@ pub async fn store(
 }
 
 pub async fn rejudge(Authenticated(user): Authenticated<User>, submission: Submission) -> laravel::Result<Redirect> {
-    if Some(user.id) != submission.user_id && !support::can(&user, support::PRI_TEST_PROBLEM).await? {
-        laravel::abort!(403);
+    if Some(user.id) != submission.user_id {
+        support::require(&user, support::PRI_TEST_PROBLEM).await?;
     }
     GradeSubmission {
         submission_id: submission.id,

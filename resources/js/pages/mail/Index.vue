@@ -92,7 +92,11 @@ function displayName(user?: UserRef | null) {
                             <div class="flex min-w-0 flex-wrap items-center gap-2">
                                 <Link
                                     :href="'/mail/' + row.id"
-                                    :class="row.read ? 'text-ink hover:text-accent' : 'font-semibold text-ink hover:text-accent'"
+                                    :class="
+                                        row.read
+                                            ? 'text-ink hover:text-accent'
+                                            : 'font-semibold text-ink hover:text-accent'
+                                    "
                                 >
                                     {{ row.title }}
                                 </Link>

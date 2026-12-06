@@ -52,9 +52,7 @@ const languageKey = computed(() => {
 
 const languageLabel = computed(() => LANGUAGE_LABELS[languageKey.value] ?? languageKey.value);
 
-const html = computed(() =>
-    hljs.highlight(source.value, { language: languageKey.value, ignoreIllegals: true }).value,
-);
+const html = computed(() => hljs.highlight(source.value, { language: languageKey.value, ignoreIllegals: true }).value);
 
 const lineCount = computed(() => (source.value ? source.value.split('\n').length : 0));
 

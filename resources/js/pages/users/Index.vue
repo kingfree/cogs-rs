@@ -11,6 +11,7 @@ import Input from '../../components/ui/Input.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Pagination from '../../components/ui/Pagination.vue';
 import Select from '../../components/ui/Select.vue';
+import type { Column } from '../../components/ui/table';
 
 type UserRow = {
     id: number;
@@ -96,16 +97,8 @@ function onSort(payload: { key: string; direction: 'asc' | 'desc' }) {
 const sortKey = computed(() => (rank.value === '' ? 'grade' : rank.value));
 const sortDirection = computed(() => (order.value === 'asc' ? 'asc' : 'desc'));
 
-type TableColumn = {
-    key: string;
-    label: string;
-    width?: string;
-    align?: 'left' | 'center' | 'right';
-    sortable?: boolean;
-};
-
-const columns = computed<TableColumn[]>(() => {
-    const list: TableColumn[] = [
+const columns = computed<Column[]>(() => {
+    const list: Column[] = [
         { key: 'uid', label: 'UID', width: '88px', align: 'right', sortable: true },
         { key: 'user', label: '用户' },
         { key: 'group', label: '分组', width: '150px' },
@@ -122,11 +115,7 @@ const columns = computed<TableColumn[]>(() => {
 
 <template>
     <AppLayout>
-        <PageHeader
-            title="用户"
-            eyebrow="Users"
-            description="按积分、UID、昵称、分组与通过次数检索站内用户。"
-        >
+        <PageHeader title="用户" eyebrow="Users" description="按积分、UID、昵称、分组与通过次数检索站内用户。">
             <template #meta>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                     <Badge variant="neutral">共 {{ total }} 位用户</Badge>
@@ -140,7 +129,13 @@ const columns = computed<TableColumn[]>(() => {
 
         <form class="mb-4 flex flex-wrap items-end gap-2 sm:gap-3" role="search" @submit.prevent="applyFilters">
             <Field label="关键词" class="min-w-0 w-full sm:w-56">
-                <Input v-model="keyword" name="key" type="search" placeholder="UID / 用户名 / 昵称" autocomplete="off" />
+                <Input
+                    v-model="keyword"
+                    name="key"
+                    type="search"
+                    placeholder="UID / 用户名 / 昵称"
+                    autocomplete="off"
+                />
             </Field>
             <Field label="分组" class="min-w-0 w-full sm:w-40">
                 <Select v-model="gid" name="gid" :options="groupOptions" />
