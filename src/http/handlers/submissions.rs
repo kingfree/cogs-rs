@@ -166,9 +166,10 @@ pub async fn store(
     form: ValidRequest<NewSubmission>,
 ) -> laravel::Result<Redirect> {
     user.authorize(ProblemPolicy::submit, &problem).await?;
-    if let Some(contest_id) = form.contest_id {
-        validate_contest(contest_id, &problem, &user).await?;
-    }
+    let round = match form.contest_id {
+        Some(contest_id) => Some(validate_contest(contest_id, &problem, &user).await?),
+        None => None,
+    };
 
     let ip = form.request().ip().to_string();
     let mut submission = create!(Submission {
@@ -204,7 +205,9 @@ pub async fn store(
     })
     .await?;
 
-    record_contest_score(form.contest_id, &problem, &user, &submission).await?;
+    if let Some(round) = &round {
+        record_contest_score(round, &problem, &user, &submission).await?;
+    }
 
     GradeSubmission {
         submission_id: submission.id,
@@ -265,15 +268,11 @@ async fn validate_contest(contest_id: i64, problem: &Problem, user: &User) -> la
 }
 
 async fn record_contest_score(
-    contest_id: Option<i64>,
+    round: &ContestRound,
     problem: &Problem,
     user: &User,
     submission: &Submission,
 ) -> laravel::Result<()> {
-    let Some(contest_id) = contest_id else {
-        return Ok(());
-    };
-    let round = validate_contest(contest_id, problem, user).await?;
     if let Some(mut existing) = ContestScore::query()
         .filter(
             ContestScore::round_id.eq(round.id)
